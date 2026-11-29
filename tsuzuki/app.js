@@ -857,7 +857,7 @@ const HELP = [
     'erkennt Tsuzuki von selbst, ganz ohne Verwaltung. Ein Tipp darauf zeigt alle Einträge dazu. ' +
     'Groß- und Kleinschreibung zählt: @Franzi und @franzi sind zwei.'],
   ['省', 'Zurückblicken', 'Hier kommt Vergangenes zurück: der letzte Eintrag, was vor einem Jahr ' +
-    '(oder um diese Zeit) war, und ein zufälliger Erinnerungsweg. Sonntags und montags die Woche, ' +
+    '(oder um diese Zeit, in derselben Mikro-Jahreszeit) war, und ein zufälliger Erinnerungsweg. Sonntags und montags die Woche, ' +
     'zu Monats- und Jahresbeginn der vergangene Monat und das Jahr. ' +
     'Ganz unten sucht ein Feld in allen Einträgen — ohne auf Groß- und Kleinschreibung oder Akzente zu achten.'],
   ['続', 'Weiterschreiben', '„weiterschreiben ›“ unter „Zuletzt“ oder einer Jahres-Karte öffnet den heutigen Eintrag ' +

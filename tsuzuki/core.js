@@ -187,6 +187,18 @@
     for (const k of KOU) if (k.start <= md) hit = k;
     return hit;
   }
+  // Die Tage des Kō, in dem key liegt, als echte Daten { from, to } (inklusive).
+  // Schalttag: Kō 5 reicht dann bis zum 29.02. Ein Kō über den Jahreswechsel
+  // gibt es in der Tabelle nicht (Kō 66 beginnt am 01.01.), wird aber richtig gerechnet.
+  function kouRange(key) {
+    const md = key.slice(5), y = Number(key.slice(0, 4));
+    let i = KOU.length - 1;
+    for (let j = 0; j < KOU.length; j++) if (KOU[j].start <= md) i = j;
+    const startYear = KOU[i].start <= md ? y : y - 1;
+    const next = KOU[(i + 1) % KOU.length];
+    const nextYear = next.start > KOU[i].start ? startYear : startYear + 1;
+    return { from: `${startYear}-${KOU[i].start}`, to: addDays(`${nextYear}-${next.start}`, -1) };
+  }
   // Japanische Jahreszeit nach dem alten Kalender: sie beginnt mit 立春 (Kō 1),
   // 立夏 (19), 立秋 (37), 立冬 (55).
   function seasonOf(key) {
@@ -195,7 +207,6 @@
   }
 
   // ── Rückblick: welche Einträge heute zurückkommen ─────────────
-  const YEAR_WINDOW = 3;   // „Um diese Zeit“: ± Tage um den Jahrestag
   const MEMORY_MIN = 3;    // Erinnerungsweg erst ab so vielen früheren Einträgen
 
   // FNV-1a — gleichmäßig verteilter, aber stabiler Zufall pro Tag.
@@ -214,15 +225,18 @@
     if (!past.length) return out;
     const shown = new Set();
 
-    // 1 · Jahrestage: pro früherem Jahr der nächstgelegene Eintrag im Fenster.
-    const oldest = dayNumber(past[0]);
+    // 1 · Jahrestage: pro früherem Jahr der nächstgelegene Eintrag im selben Kō —
+    //     „um diese Zeit“ heißt: in derselben Mikro-Jahreszeit (etwa fünf Tage).
     for (let n = 1; ; n++) {
-      const target = dayNumber(sameDayYearsAgo(today, n));
-      if (target + YEAR_WINDOW < oldest) break;
+      const anniversary = sameDayYearsAgo(today, n);
+      const { from, to } = kouRange(anniversary);
+      if (to < past[0]) break;
+      const target = dayNumber(anniversary);
       let best = null, bestDist = Infinity;
       for (const k of past) {
+        if (k < from || k > to || shown.has(k)) continue;
         const dist = Math.abs(dayNumber(k) - target);
-        if (dist <= YEAR_WINDOW && dist < bestDist && !shown.has(k)) { best = k; bestDist = dist; }
+        if (dist < bestDist) { best = k; bestDist = dist; }
       }
       if (best) { out.years.push({ key: best, yearsAgo: n, exact: bestDist === 0 }); shown.add(best); }
     }
@@ -427,7 +441,7 @@
 
   const Core = {
     DAY_START_HOUR, dateKey, todayKey, addDays, isValidDay, dayNumber, sameDayYearsAgo, dayHash, reflectPicks,
-    isoWeekday, periodOf, shiftPeriod, keysInPeriod, periodPicks, KOU, kouOf, seasonOf,
+    isoWeekday, periodOf, shiftPeriod, keysInPeriod, periodPicks, KOU, kouOf, kouRange, seasonOf,
     tokenize, extractTokens, entryHasToken, searchWords, matchesAll, matchRanges,
     esc, backlinkIndex, threadKeys, appendRef,
     buildMarkdown, parseMarkdown,
