@@ -17,6 +17,7 @@ const STORE = 'tsuzuki.entries.v1';
 const DRAFTS = 'tsuzuki.drafts.v1';   // ungespeicherte Entwürfe — überleben App-Neustart
 const EXPORTED = 'tsuzuki.exported';  // Tag des letzten Exports (JJJJ-MM-TT) — nur für die Hilfe
 const LAST_IMPORT = 'tsuzuki.lastImport';  // { at, keys } — was der letzte Import hinzugefügt hat
+const INSTALL_HINT = 'tsuzuki.installHint'; // 'dismissed', sobald der iPhone-Hinweis weggetippt ist
 
 const GREETINGS = [
   'Was trägst du heute?', 'Ein Gedanke genügt.', 'Wie war dieser Tag wirklich?',
@@ -559,6 +560,10 @@ function renderReflect() {
   html += `<div><div class="reflect-greeting">${REFLECT_GREETINGS[dayHash(tk) % REFLECT_GREETINGS.length]}</div>` +
     `${kouLine(tk)}</div>`;
 
+  // Einmalig oben, obwohl sonst nichts die Erinnerungen verdrängt: Hier geht es
+  // um Datenverlust (iOS räumt Safari-Tabs nach 7 Tagen ohne Besuch).
+  if (showInstallHint()) html += installHintCard();
+
   // Zeitraum-Karten an ihren Tagen: Woche (So/Mo), Vormonat (1.–3.), Vorjahr (1.–7.1.).
   periodPicks(Object.keys(entries), tk).forEach(pp => { html += periodCard(pp); });
 
@@ -603,12 +608,46 @@ function renderReflect() {
   bindPeriodLinks();
   bindCardBodies();
   document.getElementById('go-write').onclick = () => openWrite(todayKey());
+  const hint = document.getElementById('install-hint');
+  if (hint) {
+    document.getElementById('hint-export').onclick = exportMarkdown;
+    document.getElementById('hint-dismiss').onclick = () => {
+      try { localStorage.setItem(INSTALL_HINT, 'dismissed'); } catch (e) { /* dann eben nur für jetzt */ }
+      hint.remove();
+    };
+  }
   const form = document.getElementById('search-form');
   if (form) form.onsubmit = e => {
     e.preventDefault();
     const q = document.getElementById('search-q').value.trim();
     if (q) openSearch(q);
   };
+}
+
+// ── Install-Hinweis für iPhone und iPad (Backlog 7.5 A4) ──────
+// Im Browser-Tab löscht iOS Website-Daten nach 7 Tagen ohne Besuch; als App
+// auf dem Home-Bildschirm nicht. Alle iOS-Browser nutzen WebKit — darum nicht
+// nur Safari. iPadOS meldet sich als Mac, verrät sich aber durch Touch.
+function isIOSBrowserTab() {
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  return ios && !installed;
+}
+function showInstallHint() {
+  let dismissed = false;
+  try { dismissed = localStorage.getItem(INSTALL_HINT) === 'dismissed'; } catch (e) { /* zeigen */ }
+  return !dismissed && Object.keys(entries).length > 0 && isIOSBrowserTab();
+}
+const INSTALL_HOW = 'Teilen (das Quadrat mit dem Pfeil) → „Zum Home-Bildschirm“';
+function installHintCard() {
+  return `<div class="card install-hint" id="install-hint" role="note">
+    <div class="card-head"><span class="card-label">Auf den Home-Bildschirm</span></div>
+    <p class="install-text">Auf iPhone und iPad gehört Tsuzuki auf den Home-Bildschirm: ${INSTALL_HOW}.
+      Im Browser-Tab löscht iOS die Einträge nach sieben Tagen ohne Besuch.</p>
+    <p class="install-note">Tab und App haben getrennte Speicher: erst hier exportieren, dann in der App importieren.</p>
+    <div class="data-pick"><button id="hint-export">出 Export</button><button id="hint-dismiss">Verstanden</button></div>
+  </div>`;
 }
 
 function searchField(id, value) {
@@ -926,7 +965,8 @@ function renderHelp() {
       <div class="data-pick">
         <button id="do-export">出 Export</button><button id="do-import">入 Import</button>
       </div>
-      <div class="help-status" id="backup-status"><p id="persist-line" hidden></p><p id="export-line" hidden></p></div>
+      <div class="help-status" id="backup-status"><p id="persist-line" hidden></p><p id="export-line" hidden></p>${isIOSBrowserTab()
+        ? `<p id="install-line">Auf iPhone und iPad: ${INSTALL_HOW}. Im Browser-Tab löscht iOS die Einträge nach sieben Tagen ohne Besuch.</p>` : ''}</div>
       ${undoImportButton()}
     </div></div>
     ${HELP.map(([g, h, p]) => `<div class="help-sec"><span class="help-glyph" aria-hidden="true">${g}</span>` +
