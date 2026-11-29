@@ -16,6 +16,7 @@ const {
 const STORE = 'tsuzuki.entries.v1';
 const DRAFTS = 'tsuzuki.drafts.v1';   // ungespeicherte Entwürfe — überleben App-Neustart
 const EXPORTED = 'tsuzuki.exported';  // Tag des letzten Exports (JJJJ-MM-TT) — nur für die Hilfe
+const LAST_IMPORT = 'tsuzuki.lastImport';  // { at, keys } — was der letzte Import hinzugefügt hat
 
 const GREETINGS = [
   'Was trägst du heute?', 'Ein Gedanke genügt.', 'Wie war dieser Tag wirklich?',
@@ -314,6 +315,7 @@ function importMarkdown(md) {
   const { entries: found, invalid, duplicate } = parseMarkdown(md);
   if (!found.length) { toast('Keine Einträge in der Datei gefunden'); return; }
   const addedKeys = [];
+  const at = Date.now();          // ein Zeitpunkt für alle — daran erkennt „rückgängig“ Unverändertes
   let existing = 0, differing = 0;
   found.forEach(({ key, text }) => {
     if (entries[key]) {                                      // bestehende nie überschreiben
@@ -321,7 +323,7 @@ function importMarkdown(md) {
       if (entries[key].text !== text) differing++;           // … aber sagen, wenn sie abweichen
       return;
     }
-    entries[key] = { text, edited: Date.now() };
+    entries[key] = { text, edited: at };
     addedKeys.push(key);
   });
   if (addedKeys.length && !save()) {                         // alles oder nichts
@@ -329,13 +331,50 @@ function importMarkdown(md) {
     return;
   }
   const added = addedKeys.length;
+  if (added) rememberImport({ at, keys: addedKeys });
   const parts = [`${added} importiert`];
   if (existing) parts.push(`${existing} schon vorhanden` +
     (differing ? ` (${differing} abweichend — deine Fassung bleibt)` : ''));
   if (duplicate) parts.push(`${duplicate} doppelt`);
   if (invalid) parts.push(`${invalid} mit ungültigem Datum`);
-  toast(parts.join(' · '));
+  if (added) toast(parts.join(' · '), 'Rückgängig', undoImport);
+  else toast(parts.join(' · '));
   view = 'reflect'; render();
+}
+
+// ── Import rückgängig (Backlog 7.5 A8) ────────────────────────
+// Der Import fügt nur hinzu. Darum genügt als Sicherung die Liste der Tage, die
+// er hinzugefügt hat — statt einer Kopie des alten Stands, die beim Zurückspielen
+// alles löschen würde, was man seither geschrieben hat. Rückgängig entfernt nur
+// Tage, die seit dem Import unverändert sind (edited === at). Gilt bis zum
+// nächsten Import, der etwas hinzufügt.
+function rememberImport(rec) {
+  try { localStorage.setItem(LAST_IMPORT, JSON.stringify(rec)); } catch (e) { /* dann ohne Rückweg */ }
+}
+function lastImport() {
+  try {
+    const r = JSON.parse(localStorage.getItem(LAST_IMPORT));
+    if (r && typeof r.at === 'number' && Array.isArray(r.keys)) return r;
+  } catch (e) { /* unbrauchbar = keiner */ }
+  return null;
+}
+function undoableKeys(rec) {
+  return rec.keys.filter(k => typeof k === 'string' && entries[k] && entries[k].edited === rec.at);
+}
+function undoImport() {
+  const rec = lastImport();
+  if (!rec) return;
+  const keys = undoableKeys(rec);
+  const kept = rec.keys.filter(k => entries[k] && !keys.includes(k)).length;
+  const removed = {};
+  keys.forEach(k => { removed[k] = entries[k]; delete entries[k]; });
+  if (keys.length && !save()) { Object.assign(entries, removed); return; }   // alles oder nichts
+  try { localStorage.removeItem(LAST_IMPORT); } catch (e) { /* egal */ }
+  const n = keys.length;
+  const parts = [n ? `Import rückgängig · ${n} ${n === 1 ? 'Tag' : 'Tage'} entfernt` : 'Nichts mehr zu entfernen'];
+  if (kept) parts.push(`${kept} seither geändert — ${kept === 1 ? 'bleibt' : 'bleiben'}`);
+  toast(parts.join(' · '));
+  render();
 }
 
 // ── Rendering ─────────────────────────────────────────────────
@@ -796,6 +835,17 @@ function exportedLabel(key) {
   if (key.slice(0, 4) !== todayKey().slice(0, 4)) opts.year = 'numeric';
   return fmtDay(key, opts);
 }
+// „Import vom 29. November rückgängig · 12 Tage“ — nur solange es etwas zu entfernen gibt.
+function undoImportButton() {
+  const rec = lastImport();
+  const n = rec ? undoableKeys(rec).length : 0;
+  if (!n) return '';
+  const label = `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
+  const day = exportedLabel(todayKey(new Date(rec.at)));
+  const when = day === 'heute' || day === 'gestern' ? `von ${day}` : `vom ${day}`;
+  return `<button class="card-link undo-import" id="undo-import" data-label="${label}">` +
+    `Import ${esc(when)} rückgängig · ${label}</button>`;
+}
 function renderBackupStatus() {
   const exp = document.getElementById('export-line');
   if (!exp) return;                                         // Hilfe gerade nicht offen
@@ -872,11 +922,12 @@ function renderHelp() {
       <h3>Export und Import</h3>
       <p>Deine Einträge bleiben nur auf diesem Gerät, in diesem Browser. Export sichert alles als eine
         Markdown-Datei; Import liest sie wieder ein und überschreibt nie einen vorhandenen Tag.
-        Ab und zu exportieren schützt vor Verlust.</p>
+        Der letzte Import lässt sich rückgängig machen. Ab und zu exportieren schützt vor Verlust.</p>
       <div class="data-pick">
         <button id="do-export">出 Export</button><button id="do-import">入 Import</button>
       </div>
       <div class="help-status" id="backup-status"><p id="persist-line" hidden></p><p id="export-line" hidden></p></div>
+      ${undoImportButton()}
     </div></div>
     ${HELP.map(([g, h, p]) => `<div class="help-sec"><span class="help-glyph" aria-hidden="true">${g}</span>` +
       `<div><h3>${h}</h3><p>${p}</p></div></div>`).join('')}
@@ -893,6 +944,13 @@ function renderHelp() {
   document.getElementById('do-export').onclick = exportMarkdown;
   document.getElementById('do-import').onclick = () => importInput.click();
   document.getElementById('do-reload').onclick = e => reloadApp(e.currentTarget);
+  const undo = document.getElementById('undo-import');
+  // Entfernt Tage — darum ein zweiter Tipp statt eines Dialogs.
+  if (undo) undo.onclick = () => {
+    if (undo.dataset.armed) { undoImport(); return; }
+    undo.dataset.armed = '1';
+    undo.textContent = `Wirklich ${undo.dataset.label} entfernen? Nochmal tippen`;
+  };
   renderBackupStatus();
   main.querySelectorAll('[data-theme-pick]').forEach(b => b.onclick = () => {
     setTheme(b.dataset.themePick);
