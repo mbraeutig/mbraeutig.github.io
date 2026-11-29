@@ -7,14 +7,25 @@
   'use strict';
 
   // ── Datum (lokale Zeit, Schlüssel JJJJ-MM-TT) ─────────────────
-  function todayKey(d = new Date()) {
+  // Der Tagebuch-Tag endet nicht um Mitternacht, sondern um 4 Uhr: Wer nachts
+  // um eins schreibt, meint noch den Abend davor. Feste Regel, keine Einstellung.
+  const DAY_START_HOUR = 4;
+  // Kalendertag eines Zeitpunkts — reine Formatierung, ohne Tagesgrenze.
+  // Für alle Datumsrechnungen; „heute“ liefert todayKey().
+  function dateKey(d) {
     return d.getFullYear() + '-' +
       String(d.getMonth() + 1).padStart(2, '0') + '-' +
       String(d.getDate()).padStart(2, '0');
   }
+  // Der Tag, für den man jetzt schreibt: vor 4 Uhr noch der Vortag. Über die
+  // lokale Stunde statt „minus 4 Stunden“, damit Sommerzeit-Wechsel nichts verschieben.
+  function todayKey(now = new Date()) {
+    const key = dateKey(now);
+    return now.getHours() < DAY_START_HOUR ? addDays(key, -1) : key;
+  }
   function addDays(key, n) {
     const [y, m, d] = key.split('-').map(Number);
-    return todayKey(new Date(y, m - 1, d + n));
+    return dateKey(new Date(y, m - 1, d + n));
   }
   function isValidDay(key) {
     // 2026-02-30 würde von Date still zu 2026-03-02 — das gilt nicht.
@@ -29,7 +40,7 @@
   function sameDayYearsAgo(key, n) {
     const [y, m, d] = key.split('-').map(Number);
     const lastDay = new Date(y - n, m, 0).getDate();
-    return todayKey(new Date(y - n, m - 1, Math.min(d, lastDay)));
+    return dateKey(new Date(y - n, m - 1, Math.min(d, lastDay)));
   }
 
   // ── Zeiträume: Woche (Mo–So) · Monat · Jahr ───────────────────
@@ -56,7 +67,7 @@
   function shiftPeriod(p, n) {
     const [y, m] = p.from.split('-').map(Number);
     if (p.unit === 'week') return periodOf('week', addDays(p.from, 7 * n));
-    if (p.unit === 'month') return periodOf('month', todayKey(new Date(y, m - 1 + n, 1)));
+    if (p.unit === 'month') return periodOf('month', dateKey(new Date(y, m - 1 + n, 1)));
     return periodOf('year', `${y + n}-01-01`);
   }
   function keysInPeriod(keys, p) {
@@ -166,7 +177,7 @@
   // → [{ start: 'MM-TT', n: 1–72, sekki, kanji, reading, de }] nach Datum sortiert.
   // Rechenjahr 2026 (kein Schaltjahr); der 29.02. fällt per Textvergleich richtig.
   const KOU = SEKKI.flatMap(([md, sekki, kous], s) => kous.map(([kanji, reading, de], i) => ({
-    start: todayKey(new Date(2026, Number(md.slice(0, 2)) - 1, Number(md.slice(3)) + 5 * i)).slice(5),
+    start: dateKey(new Date(2026, Number(md.slice(0, 2)) - 1, Number(md.slice(3)) + 5 * i)).slice(5),
     n: s * 3 + i + 1, sekki, kanji, reading, de,
   }))).sort((a, b) => a.start.localeCompare(b.start));
   // Das Kō, in dem ein Tag liegt.
@@ -368,7 +379,7 @@
   }
 
   const Core = {
-    todayKey, addDays, isValidDay, dayNumber, sameDayYearsAgo, dayHash, reflectPicks,
+    DAY_START_HOUR, dateKey, todayKey, addDays, isValidDay, dayNumber, sameDayYearsAgo, dayHash, reflectPicks,
     isoWeekday, periodOf, shiftPeriod, keysInPeriod, periodPicks, KOU, kouOf, seasonOf,
     tokenize, extractTokens, entryHasToken, esc, backlinkIndex, threadKeys, appendRef,
     buildMarkdown, parseMarkdown,

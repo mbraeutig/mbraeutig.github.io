@@ -102,7 +102,7 @@ function shortDate(key) {
   // „21. Nov.“ — mit Jahr, sobald es nicht das laufende ist („21. Nov. 2025“).
   const [y, m, d] = key.split('-').map(Number);
   const opts = { day: 'numeric', month: 'short' };
-  if (y !== new Date().getFullYear()) opts.year = 'numeric';
+  if (y !== Number(todayKey().slice(0, 4))) opts.year = 'numeric';
   return new Date(y, m - 1, d).toLocaleDateString('de-DE', opts);
 }
 function relativeDay(key) {
@@ -768,9 +768,10 @@ main.addEventListener('keydown', e => {
 
 // ── Neuer Tag beim Zurückkehren ───────────────────────────────
 // Eine installierte App bleibt oft tagelang im Hintergrund offen. Kommt sie
-// nach Mitternacht zurück, soll „heute“ auch heute sein — sonst landet der
-// Morgen-Eintrag auf dem Vortag. Beim aktiven Schreiben über Mitternacht
-// passiert nichts (es gibt kein Ereignis): man schreibt für den Tag, den man begann.
+// nach der Tagesgrenze (4 Uhr, siehe todayKey) zurück, soll „heute“ auch heute
+// sein — sonst landet der Morgen-Eintrag auf dem Vortag. Beim aktiven Schreiben
+// über die Grenze passiert nichts (es gibt kein Ereignis): man schreibt für den
+// Tag, den man begann.
 function onResume() {
   if (document.visibilityState === 'hidden') return;
   const prevDay = renderedDay;
