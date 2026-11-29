@@ -779,6 +779,12 @@ async function reloadApp(btn) {
   } catch (e) { /* Neuladen hilft trotzdem */ }
   location.reload();
 }
+// Der Deploy-Stempel 20261129-171854 lesbar als „2026-11-29 17:18" — so sieht
+// man in der Hilfe auf einen Blick, ob ein Update angekommen ist. Sonst roh („dev").
+function versionLabel(v = VERSION) {
+  const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d$/.exec(v);
+  return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` : v;
+}
 function renderHelp() {
   const c = themeChoice();
   const opt = (val, label) => `<button data-theme-pick="${val}" aria-pressed="${c === val}">${label}</button>`;
@@ -812,6 +818,7 @@ function renderHelp() {
       <div class="data-pick"><button id="do-reload">${RELOAD_LABEL}</button></div>
     </div></div>
     <p class="help-note">Kein Streak, kein Zwang. Manches zeigt sich erst, wenn man es antippt.</p>
+    <p class="help-version">Version ${esc(versionLabel())}</p>
   </div>`;
   document.getElementById('back').onclick = () => { view = helpReturn; renderQuiet(); };
   document.getElementById('do-export').onclick = exportMarkdown;
