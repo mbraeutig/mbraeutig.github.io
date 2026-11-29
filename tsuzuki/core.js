@@ -208,6 +208,7 @@
 
   // ── Rückblick: welche Einträge heute zurückkommen ─────────────
   const MEMORY_MIN = 3;    // Erinnerungsweg erst ab so vielen früheren Einträgen
+  const FAVOR_WEIGHT = 5;  // #bleibt: so viel öfter im Erinnerungsweg (nicht immer — sonst jeden Tag derselbe)
 
   // FNV-1a — gleichmäßig verteilter, aber stabiler Zufall pro Tag.
   function dayHash(s) {
@@ -218,7 +219,8 @@
 
   // keys: alle Eintragstage · today: JJJJ-MM-TT
   // → { last, years: [{key, yearsAgo, exact}], memory } — nie ein Tag doppelt.
-  function reflectPicks(keys, today) {
+  // favored: Tage mit #bleibt — der Erinnerungsweg bringt sie öfter zurück.
+  function reflectPicks(keys, today, favored = []) {
     // Nur gültige Tage — ein kaputter Schlüssel ergäbe NaN und die Jahres-Schleife liefe endlos.
     const past = keys.filter(k => k < today && isValidDay(k)).sort();
     const out = { last: null, years: [], memory: null };
@@ -245,9 +247,10 @@
     const latest = past[past.length - 1];
     if (!shown.has(latest)) { out.last = latest; shown.add(latest); }
 
-    // 3 · Erinnerungsweg: tagesstabil zufällig aus dem Rest.
-    const rest = past.filter(k => !shown.has(k));
-    if (past.length >= MEMORY_MIN && rest.length) out.memory = rest[dayHash(today) % rest.length];
+    // 3 · Erinnerungsweg: tagesstabil zufällig aus dem Rest; #bleibt zählt FAVOR_WEIGHT-fach.
+    const fav = new Set(favored);
+    const pool = past.filter(k => !shown.has(k)).flatMap(k => fav.has(k) ? Array(FAVOR_WEIGHT).fill(k) : [k]);
+    if (past.length >= MEMORY_MIN && pool.length) out.memory = pool[dayHash(today) % pool.length];
     return out;
   }
 

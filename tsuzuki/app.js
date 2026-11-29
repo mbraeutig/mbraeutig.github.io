@@ -141,6 +141,13 @@ function kouLine(key) {
   return `<div class="kou" title="${esc(k.reading)}"><span class="kou-kanji" lang="ja">${esc(k.kanji)}</span>${esc(k.de)}</div>`;
 }
 function texts() { return Object.fromEntries(Object.entries(entries).map(([k, v]) => [k, v.text])); }
+// #bleibt als Lesezeichen (Konvention, 7.4): solche Tage bringt der Erinnerungsweg
+// öfter zurück. Hier ohne Groß/Klein — #Bleibt am Satzanfang meint dasselbe.
+const BOOKMARK = 'bleibt';
+function bookmarked() {
+  return Object.keys(entries).filter(k =>
+    extractTokens(entries[k].text).tags.some(t => t.toLowerCase() === BOOKMARK));
+}
 let backlinks = {};   // { Tag: [Tage, die darauf verweisen] } — bei jedem render() neu abgeleitet
 
 // ── Tokens im Text ────────────────────────────────────────────
@@ -549,7 +556,7 @@ function updateWriteMeta(text) {
 
 function renderReflect() {
   const tk = todayKey();
-  const r = reflectPicks(Object.keys(entries), tk);
+  const r = reflectPicks(Object.keys(entries), tk, bookmarked());
   const tok = allTokens();
   const anyMemory = r.last || r.years.length || r.memory;
   const hasTokens = tok.people.length || tok.tags.length;
@@ -855,7 +862,8 @@ const HELP = [
     'Ein leer festgehaltener Tag wird entfernt (mit „Rückgängig“).'],
   ['@', 'Menschen und Themen', '<span class="c-person">@Namen</span> und <span class="c-tag">#Themen</span> ' +
     'erkennt Tsuzuki von selbst, ganz ohne Verwaltung. Ein Tipp darauf zeigt alle Einträge dazu. ' +
-    'Groß- und Kleinschreibung zählt: @Franzi und @franzi sind zwei.'],
+    'Groß- und Kleinschreibung zählt: @Franzi und @franzi sind zwei. ' +
+    'Ein Eintrag mit <span class="c-tag">#bleibt</span> kommt im Erinnerungsweg öfter wieder.'],
   ['省', 'Zurückblicken', 'Hier kommt Vergangenes zurück: der letzte Eintrag, was vor einem Jahr ' +
     '(oder um diese Zeit, in derselben Mikro-Jahreszeit) war, und ein zufälliger Erinnerungsweg. Sonntags und montags die Woche, ' +
     'zu Monats- und Jahresbeginn der vergangene Monat und das Jahr. ' +
