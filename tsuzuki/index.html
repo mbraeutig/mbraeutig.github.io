@@ -13,7 +13,7 @@
 <title>Tsuzuki 続き</title>
 <script>/* Farbschema vor dem ersten Zeichnen — dieselbe Regel wie applyTheme() in app.js */
 try{var t=localStorage.getItem('tsuzuki.theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
-<meta name="tsuzuki-version" content="20261129-172243"><!-- deploy.js stempelt die Version -->
+<meta name="tsuzuki-version" content="20261129-174051"><!-- deploy.js stempelt die Version -->
 <script>/* Frühe Fehler sammeln — für die Startmeldung am Ende, falls app.js nicht anläuft */
 window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.push(e.error&&e.error.stack||e.message||String(e));});</script>
 <style>
@@ -225,6 +225,17 @@ window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.p
   .filter-head{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:12px;
     border-bottom:1px solid var(--paper-deep);}
   .filter-token{font-size:18px;font-weight:600;font-family:var(--mono);}
+  /* Suche: ein leises Feld, kein Kasten */
+  .search{margin:0;}
+  .search-input{width:100%;min-height:44px;border:none;border-bottom:1px solid var(--paper-deep);border-radius:0;
+    background:transparent;color:var(--ink);font-family:var(--serif);font-size:16px;padding:6px 0;outline:none;
+    -webkit-appearance:none;appearance:none;}
+  .search-input::placeholder{color:var(--fade);font-style:italic;}
+  .search-input:focus{border-bottom-color:var(--ai-soft);}
+  .search-head{align-items:center;gap:14px;border-bottom:none;padding-bottom:0;}
+  .search-head .search{flex:1;min-width:0;}
+  mark{background:var(--chip-tag);color:inherit;border-radius:2px;padding:0 1px;}
+  .tok.hit{text-decoration:underline;text-underline-offset:3px;}
 
   /* nav */
   nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;

@@ -8,7 +8,8 @@
 const {
   todayKey, addDays, isValidDay, dayHash, reflectPicks,
   isoWeekday, periodOf, shiftPeriod, keysInPeriod, periodPicks, kouOf, seasonOf,
-  tokenize, extractTokens, entryHasToken, esc, buildMarkdown, parseMarkdown,
+  tokenize, extractTokens, entryHasToken, searchWords, matchesAll, matchRanges,
+  esc, buildMarkdown, parseMarkdown,
   backlinkIndex, threadKeys, appendRef,
 } = TsuzukiCore;
 
@@ -141,16 +142,26 @@ function texts() { return Object.fromEntries(Object.entries(entries).map(([k, v]
 let backlinks = {};   // { Tag: [Tage, die darauf verweisen] } — bei jedem render() neu abgeleitet
 
 // ── Tokens im Text ────────────────────────────────────────────
-function richText(text) {
+// words (Suche): Fundstellen im Fließtext als <mark>, getroffene Tokens als „hit“.
+function richText(text, words = null) {
   return tokenize(text).map(p => {
-    if (p.type === 'text') return esc(p.value);
+    if (p.type === 'text') return words ? marked(p.value, words) : esc(p.value);
     if (p.type === '↩') {
       return `<span class="tok ref" role="button" tabindex="0" data-thread="${esc(p.value)}" aria-label="Faden zum ${esc(humanDate(p.value))}"><span class="ref-arrow">↩</span> ${esc(shortDate(p.value))}</span>`;
     }
     const cls = p.type === '@' ? 'person' : 'tag';
+    const hit = words && words.some(w => matchesAll(p.type + p.value, [w])) ? ' hit' : '';
     // role/tabindex: per Tastatur erreichbar (Enter/Leertaste → siehe keydown unten)
-    return `<span class="tok ${cls}" role="button" tabindex="0" data-kind="${p.type}" data-name="${esc(p.value)}">${esc(p.type + p.value)}</span>`;
+    return `<span class="tok ${cls}${hit}" role="button" tabindex="0" data-kind="${p.type}" data-name="${esc(p.value)}">${esc(p.type + p.value)}</span>`;
   }).join('');
+}
+function marked(text, words) {
+  let out = '', at = 0;
+  matchRanges(text, words).forEach(([a, b]) => {
+    out += `${esc(text.slice(at, a))}<mark>${esc(text.slice(a, b))}</mark>`;
+    at = b;
+  });
+  return out + esc(text.slice(at));
 }
 
 // ── Derived ───────────────────────────────────────────────────
@@ -178,6 +189,14 @@ function filteredEntries() {
   // Faden: alles, was über ↩-Verweise zusammenhängt — chronologisch.
   if (filter.kind === 'thread') {
     return threadKeys(texts(), filter.key).map(k => Object.assign({ key: k }, entries[k]));
+  }
+  // Suche: alle Wörter, nachsichtig (siehe core.js), neueste zuerst.
+  if (filter.kind === 'search') {
+    const words = searchWords(filter.q);
+    return Object.keys(entries)
+      .filter(k => matchesAll(entries[k].text, words))
+      .sort().reverse()
+      .map(k => Object.assign({ key: k }, entries[k]));
   }
   // Exakt wie in der Übersicht gezählt — @Franz trifft nicht @Franzi.
   return Object.keys(entries)
@@ -257,6 +276,7 @@ function bindCardBodies() {
 function openThread(key) { filter = { kind: 'thread', key }; view = 'filter'; render(); }
 function openToken(kind, name) { filter = { kind, name }; view = 'filter'; render(); }
 function openPeriod(p) { filter = { kind: 'period', unit: p.unit, from: p.from, to: p.to }; view = 'filter'; render(); }
+function openSearch(q) { filter = { kind: 'search', q }; view = 'filter'; render(); }
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
 // ── Export / Import ───────────────────────────────────────────
@@ -513,6 +533,9 @@ function renderReflect() {
   // Dann Menschen & Themen — gekürzt, damit sie die Erinnerungen nie verdrängen.
   html += tokenGroup('Menschen', '@', tok.people) + tokenGroup('Themen', '#', tok.tags);
 
+  // Suche: unten, damit sie die Erinnerungen nie nach unten schiebt (4.6).
+  if (Object.keys(entries).length) html += searchField('search-q', '');
+
   if (!anyMemory && !hasTokens) {
     html += `<div class="empty"><div class="empty-mark">空</div><p class="empty-text">${Object.keys(entries).length === 0 ? EMPTY[0] : EMPTY[1]}</p></div>`;
   }
@@ -541,6 +564,19 @@ function renderReflect() {
   bindPeriodLinks();
   bindCardBodies();
   document.getElementById('go-write').onclick = () => openWrite(todayKey());
+  const form = document.getElementById('search-form');
+  if (form) form.onsubmit = e => {
+    e.preventDefault();
+    const q = document.getElementById('search-q').value.trim();
+    if (q) openSearch(q);
+  };
+}
+
+function searchField(id, value) {
+  return `<form class="search" id="search-form" role="search" action="">` +
+    `<input type="search" class="search-input" id="${id}" value="${esc(value)}" ` +
+    `placeholder="In allen Einträgen suchen" aria-label="In allen Einträgen suchen" ` +
+    `enterkeyhint="search" autocomplete="off" spellcheck="false"></form>`;
 }
 
 // Kartendatum → Monat, „… wiederlesen“ → Zeitraum („unit|from“),
@@ -646,9 +682,14 @@ function card(label, key, sub, accent, offerWrite) {
 function renderFilter() {
   const list = filteredEntries();
   const isPeriod = filter.kind === 'period', isThread = filter.kind === 'thread';
+  const isSearch = filter.kind === 'search';
   let html = '<div class="stack fade-in">';
   html += `<button class="back-btn" id="back">‹ zurück</button>`;
-  if (isThread) {
+  if (isSearch) {
+    // Das Feld bleibt oben stehen; Tippen verfeinert die Treffer darunter.
+    html += `<div class="filter-head search-head">${searchField('search-input', filter.q)}` +
+      `<span class="card-sub" id="search-count"></span></div><div class="stack" id="search-results"></div>`;
+  } else if (isThread) {
     // Ein Faden: wie ein Gespräch mit dem eigenen früheren Ich.
     const span = list.length > 1 ? `${shortDate(list[0].key)} – ${shortDate(list[list.length - 1].key)}` : '';
     html += `<div class="filter-head"><span class="filter-period">↩ Faden</span>` +
@@ -669,28 +710,55 @@ function renderFilter() {
     html += `<div class="filter-head"><span class="filter-token ${cls}">${esc(filter.kind + filter.name)}</span>` +
       `<span class="card-sub">${list.length} ${list.length === 1 ? 'Eintrag' : 'Einträge'}</span></div>`;
   }
+  if (!isSearch) html += filterCards(list);
+  html += '</div>';
+  main.className = '';
+  main.innerHTML = html;
+  document.getElementById('back').onclick = () => { view = 'reflect'; render(); };
+  main.querySelectorAll('[data-shift]').forEach(el => {
+    if (!el.disabled) el.onclick = () => openPeriod(shiftPeriod(filter, Number(el.dataset.shift)));
+  });
+  if (isSearch) {
+    const input = document.getElementById('search-input');
+    document.getElementById('search-form').onsubmit = e => { e.preventDefault(); input.blur(); };
+    input.oninput = () => { filter.q = input.value; renderSearchResults(); };
+    renderSearchResults();
+    // Am Rechner gleich weitertippen; am Handy bleibt die Tastatur zu, damit man die Treffer sieht.
+    if (focusOnRender && !matchMedia('(pointer: coarse)').matches) {
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+  }
+  bindFilterCards();
+}
+function bindFilterCards() {
+  main.querySelectorAll('[data-kind]').forEach(el =>
+    el.onclick = () => openToken(el.dataset.kind, el.dataset.name));
+  bindPeriodLinks();
+  bindCardBodies();
+}
+function filterCards(list, words = null) {
+  const isThread = filter.kind === 'thread';
   // Im Monat selbst führt das Datum nirgendwohin Neues — dort bleibt es Text.
-  const linkDates = !(isPeriod && filter.unit === 'month');
-  list.forEach((e, i) => {
+  const linkDates = !(filter.kind === 'period' && filter.unit === 'month');
+  return list.map((e, i) => {
     const date = linkDates ? dateLink(e.key, humanDate(e.key)) : `<span class="card-sub">${humanDate(e.key)}</span>`;
     // Im Faden führt „fortgesetzt am …“ nur in denselben Faden — dort weglassen.
     // „weiterschreiben ›“ einmal, unter dem jüngsten Eintrag: dort endet das
     // Gespräch, und der neue Eintrag verweist auf den letzten Stand (Kette statt Stern).
     const opts = { showContinued: !isThread, offerWrite: isThread && i === list.length - 1 };
-    html += `<div class="card" data-day="${esc(e.key)}"><div class="card-head">${date}</div>` +
-      `<p class="card-body">${richText(e.text)}</p>${cardFoot(e.key, opts)}</div>`;
-  });
-  html += '</div>';
-  main.className = '';
-  main.innerHTML = html;
-  document.getElementById('back').onclick = () => { view = 'reflect'; render(); };
-  main.querySelectorAll('[data-kind]').forEach(el =>
-    el.onclick = () => openToken(el.dataset.kind, el.dataset.name));
-  main.querySelectorAll('[data-shift]').forEach(el => {
-    if (!el.disabled) el.onclick = () => openPeriod(shiftPeriod(filter, Number(el.dataset.shift)));
-  });
-  bindPeriodLinks();
-  bindCardBodies();
+    return `<div class="card" data-day="${esc(e.key)}"><div class="card-head">${date}</div>` +
+      `<p class="card-body">${richText(e.text, words)}</p>${cardFoot(e.key, opts)}</div>`;
+  }).join('');
+}
+// Nur die Treffer neu — das Feld bleibt, mit Fokus und Cursor.
+function renderSearchResults() {
+  const words = searchWords(filter.q), list = filteredEntries();
+  document.getElementById('search-count').textContent =
+    list.length ? `${list.length} ${list.length === 1 ? 'Eintrag' : 'Einträge'}` : '';
+  document.getElementById('search-results').innerHTML = !words.length ? ''
+    : list.length ? filterCards(list, words) : `<p class="empty-text">Dazu steht hier nichts.</p>`;
+  bindFilterCards();
 }
 
 // ── Hilfe (?) — kurz, ruhig; oben Darstellung und Export/Import ──
@@ -712,7 +780,8 @@ const HELP = [
     'Groß- und Kleinschreibung zählt: @Franzi und @franzi sind zwei.'],
   ['省', 'Zurückblicken', 'Hier kommt Vergangenes zurück: der letzte Eintrag, was vor einem Jahr ' +
     '(oder um diese Zeit) war, und ein zufälliger Erinnerungsweg. Sonntags und montags die Woche, ' +
-    'zu Monats- und Jahresbeginn der vergangene Monat und das Jahr.'],
+    'zu Monats- und Jahresbeginn der vergangene Monat und das Jahr. ' +
+    'Ganz unten sucht ein Feld in allen Einträgen — ohne auf Groß- und Kleinschreibung oder Akzente zu achten.'],
   ['続', 'Weiterschreiben', '„weiterschreiben ›“ unter „Zuletzt“ oder einer Jahres-Karte öffnet den heutigen Eintrag ' +
     'mit einem Verweis ↩ auf damals. So wachsen Fäden über die Zeit; ein Tipp auf ↩ zeigt den ganzen Faden.'],
   ['候', 'Mikro-Jahreszeiten', 'Unter dem Datum steht leise eine der 72 alten japanischen ' +

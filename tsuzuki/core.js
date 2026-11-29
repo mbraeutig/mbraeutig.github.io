@@ -315,6 +315,53 @@
     return tokenize(text).some(p => p.type === kind && p.value === name);
   }
 
+  // ── Volltextsuche ─────────────────────────────────────────────
+  // Nachsichtig statt exakt (anders als der Token-Filter): ohne Groß/Klein,
+  // ohne Akzente („cafe“ findet „Café“), ß = ss. Alle Wörter müssen vorkommen,
+  // in beliebiger Reihenfolge.
+  function foldChar(c) {
+    return c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ß/g, 'ss');
+  }
+  // Gefalteter Text plus Rückweg: map[i] = Stelle im Original — für die Markierung.
+  function fold(text) {
+    let s = '';
+    const map = [];
+    for (let i = 0; i < text.length; i++) {
+      const f = foldChar(text[i]);
+      for (let j = 0; j < f.length; j++) { s += f[j]; map.push(i); }
+    }
+    map.push(text.length);
+    return { s, map };
+  }
+  function searchWords(query) {
+    return fold(String(query || '')).s.split(/\s+/).filter(Boolean);
+  }
+  function matchesAll(text, words) {
+    if (!words.length) return false;
+    const s = fold(text).s;
+    return words.every(w => s.includes(w));
+  }
+  // Fundstellen im Original als [von, bis), sortiert und zusammengelegt.
+  function matchRanges(text, words) {
+    const { s, map } = fold(text);
+    const out = [];
+    words.forEach(w => {
+      for (let i = s.indexOf(w); i !== -1; i = s.indexOf(w, i + 1)) {
+        let end = map[i + w.length - 1] + 1;
+        // Folgende Akzentzeichen gehören zum Buchstaben — nicht zwischen e und Akzent trennen.
+        while (end < text.length && /[\u0300-\u036f]/.test(text[end])) end++;
+        out.push([map[i], end]);
+      }
+    });
+    out.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    return out.reduce((acc, r) => {
+      const last = acc[acc.length - 1];
+      if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+      else acc.push([r[0], r[1]]);
+      return acc;
+    }, []);
+  }
+
   function esc(s) {
     return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   }
@@ -381,7 +428,8 @@
   const Core = {
     DAY_START_HOUR, dateKey, todayKey, addDays, isValidDay, dayNumber, sameDayYearsAgo, dayHash, reflectPicks,
     isoWeekday, periodOf, shiftPeriod, keysInPeriod, periodPicks, KOU, kouOf, seasonOf,
-    tokenize, extractTokens, entryHasToken, esc, backlinkIndex, threadKeys, appendRef,
+    tokenize, extractTokens, entryHasToken, searchWords, matchesAll, matchRanges,
+    esc, backlinkIndex, threadKeys, appendRef,
     buildMarkdown, parseMarkdown,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
