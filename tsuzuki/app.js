@@ -753,11 +753,16 @@ function cardFoot(key, { showContinued = true, offerWrite = false } = {}) {
   return cont || write ? `<div class="card-foot">${cont}${write}</div>` : '';
 }
 
+// Jahres-Karten (accent) tragen leise die Kō-Glyphe neben dem Datum: Seit „Um
+// diese Zeit“ nach Kō geht (4.2) ist es dieselbe Mikro-Jahreszeit wie heute —
+// darum nur die Kanji, der deutsche Name steht schon oben unter der Begrüßung.
 function card(label, key, sub, accent, offerWrite) {
+  const k = accent ? kouOf(key) : null;
+  const kou = k ? `<span class="card-kou" lang="ja" title="${esc(`${k.de} · ${k.reading}`)}">${esc(k.kanji)}</span>` : '';
   return `<div class="card${accent ? ' accent' : ''}" data-day="${esc(key)}">
     <div class="card-head">
       <span class="card-label${accent ? ' accent' : ''}">${label}</span>
-      ${dateLink(key, sub)}
+      <span class="card-head-end">${kou}${dateLink(key, sub)}</span>
     </div>
     <p class="card-body">${richText(entries[key].text)}</p>
     ${cardFoot(key, { offerWrite })}

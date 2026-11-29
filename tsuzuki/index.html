@@ -13,7 +13,7 @@
 <title>Tsuzuki 続き</title>
 <script>/* Farbschema vor dem ersten Zeichnen — dieselbe Regel wie applyTheme() in app.js */
 try{var t=localStorage.getItem('tsuzuki.theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
-<meta name="tsuzuki-version" content="20261129-184753"><!-- deploy.js stempelt die Version -->
+<meta name="tsuzuki-version" content="20261129-185426"><!-- deploy.js stempelt die Version -->
 <script>/* Frühe Fehler sammeln — für die Startmeldung am Ende, falls app.js nicht anläuft */
 window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.push(e.error&&e.error.stack||e.message||String(e));});</script>
 <style>
@@ -164,6 +164,8 @@ window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.p
   .card{background:var(--card);border:1px solid var(--paper-deep);border-radius:3px;padding:18px 20px;}
   .card.accent{border-left:2px solid var(--ai);}
   .card-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px;}
+  .card-head-end{display:inline-flex;align-items:baseline;gap:10px;}
+  .card-kou{font-family:var(--mincho);font-size:12.5px;letter-spacing:1px;color:var(--ai-soft);}
   .card-label{font-size:13px;letter-spacing:1px;font-weight:600;}
   .card-label.accent{color:var(--ai);}
   .card-sub{font-size:11px;color:var(--fade);font-family:var(--mono);}
