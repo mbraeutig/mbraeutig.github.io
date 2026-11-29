@@ -691,6 +691,40 @@ function renderBackupStatus() {
     el.hidden = false;
   }).catch(() => {});
 }
+// Not-Knopf für eine festhängende installierte App: Service-Worker abmelden,
+// eigene Caches leeren, frisch laden. localStorage (Einträge, Entwürfe,
+// Darstellung) bleibt unberührt. Der Origin mbraeutig.github.io beherbergt auch
+// andere Apps — deshalb nur die eigene Registrierung und nur „tsuzuki-“-Caches.
+const RELOAD_LABEL = '再 Neu laden';
+async function reloadApp(btn) {
+  btn.disabled = true;
+  btn.textContent = 'Lädt …';
+  // Erst prüfen, ob das Netz da ist: Ohne Netz und ohne Cache ließe sich die
+  // App gar nicht mehr öffnen. Der Zusatz umgeht den Cache des Service-Workers.
+  try {
+    const r = await fetch(`index.html?frisch=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error(String(r.status));
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = RELOAD_LABEL;
+    toast('Gerade keine Verbindung · die App bleibt, wie sie ist');
+    return;
+  }
+  try {
+    const scope = new URL('./', location.href).href;
+    const regs = (await navigator.serviceWorker?.getRegistrations?.()) || [];
+    await Promise.all(regs.filter(r => r.scope === scope).map(r => r.unregister()));
+    if (window.caches) {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter(k => k.startsWith('tsuzuki-')).map(k => caches.delete(k)));
+    }
+    // Auch den HTTP-Cache auffrischen (GitHub Pages: max-age=600) — sonst käme
+    // nach dem Neuladen womöglich noch der alte Stand.
+    await Promise.all(['index.html', 'core.js', 'app.js']
+      .map(f => fetch(f, { cache: 'reload' }).catch(() => {})));
+  } catch (e) { /* Neuladen hilft trotzdem */ }
+  location.reload();
+}
 function renderHelp() {
   const c = themeChoice();
   const opt = (val, label) => `<button data-theme-pick="${val}" aria-pressed="${c === val}">${label}</button>`;
@@ -717,11 +751,18 @@ function renderHelp() {
     </div></div>
     ${HELP.map(([g, h, p]) => `<div class="help-sec"><span class="help-glyph" aria-hidden="true">${g}</span>` +
       `<div><h3>${h}</h3><p>${p}</p></div></div>`).join('')}
+    <div class="help-sec"><span class="help-glyph" aria-hidden="true">再</span><div>
+      <h3>App neu laden</h3>
+      <p>Falls Tsuzuki hängt oder eine neue Version nicht ankommt: lädt die App frisch aus dem Netz.
+        Deine Einträge und Entwürfe bleiben, wo sie sind.</p>
+      <div class="data-pick"><button id="do-reload">${RELOAD_LABEL}</button></div>
+    </div></div>
     <p class="help-note">Kein Streak, kein Zwang. Manches zeigt sich erst, wenn man es antippt.</p>
   </div>`;
   document.getElementById('back').onclick = () => { view = helpReturn; renderQuiet(); };
   document.getElementById('do-export').onclick = exportMarkdown;
   document.getElementById('do-import').onclick = () => importInput.click();
+  document.getElementById('do-reload').onclick = e => reloadApp(e.currentTarget);
   renderBackupStatus();
   main.querySelectorAll('[data-theme-pick]').forEach(b => b.onclick = () => {
     setTheme(b.dataset.themePick);

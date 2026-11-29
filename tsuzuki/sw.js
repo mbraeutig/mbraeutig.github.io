@@ -1,7 +1,7 @@
 // Tsuzuki Service Worker — Offline-First, schlicht.
 // CACHE wird von deploy.js bei jedem Deploy neu gestempelt. Ohne neuen Namen
 // bekämen installierte Apps nie neuen Code (Cache-First).
-const CACHE = 'tsuzuki-20261129-165852';
+const CACHE = 'tsuzuki-20261129-170901';
 const ASSETS = [
   'index.html', 'core.js', 'app.js', 'manifest.webmanifest',
   'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png'
@@ -14,8 +14,10 @@ self.addEventListener('install', e => {
     .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
+  // Nur eigene alte Caches räumen: Der Cache-Speicher gehört dem ganzen Origin
+  // (mbraeutig.github.io), und dort wohnen auch andere Apps mit eigenen Caches.
   e.waitUntil(caches.keys().then(keys =>
-    Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+    Promise.all(keys.filter(k => k.startsWith('tsuzuki-') && k !== CACHE).map(k => caches.delete(k)))
   ).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
