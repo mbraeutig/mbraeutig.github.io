@@ -375,17 +375,71 @@ function toast(msg, actionLabel, action) {
 
 let renderedDay = todayKey();   // für welchen Tag die Ansicht zuletzt gebaut wurde
 function render() {
-  renderedDay = todayKey();
-  backlinks = backlinkIndex(texts());
-  const n = Object.keys(entries).length;
-  headMeta.textContent = n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}` : '—';
-  if (view === 'write') renderWrite();
-  else if (view === 'reflect') renderReflect();
-  else if (view === 'filter') renderFilter();
-  else if (view === 'help') renderHelp();
-  helpBtn.setAttribute('aria-pressed', String(view === 'help'));
-  renderNav();
+  // Bricht eine Ansicht ab, kommt statt einer halben Seite die ruhige
+  // Fehlermeldung; die Leiste bleibt bedienbar.
+  try {
+    renderedDay = todayKey();
+    backlinks = backlinkIndex(texts());
+    const n = Object.keys(entries).length;
+    headMeta.textContent = n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}` : '—';
+    if (view === 'write') renderWrite();
+    else if (view === 'reflect') renderReflect();
+    else if (view === 'filter') renderFilter();
+    else if (view === 'help') renderHelp();
+    helpBtn.setAttribute('aria-pressed', String(view === 'help'));
+  } catch (e) {
+    console.error('[tsuzuki]', e);
+    showFailure(e);
+  }
+  try { renderNav(); } catch (e) { console.error('[tsuzuki]', e); }
 }
+
+// ── Wenn etwas schiefgeht (継) ────────────────────────────────
+// Kein weißer Bildschirm, kein Rot: ein ruhiger Satz, dass die Einträge
+// unberührt sind, „App neu laden“ und „Details kopieren“. 継 (tsugi) wie in
+// Kintsugi — Zerbrochenes wird sichtbar geflickt, nicht versteckt.
+// Startet app.js gar nicht erst, übernimmt das Skript am Ende von index.html.
+const VERSION = document.querySelector('meta[name="tsuzuki-version"]')?.content || 'dev';
+function errorDetails(err) {
+  const e = err instanceof Error ? err
+    : { name: 'Fehler', message: String(err?.message ?? err), stack: '' };
+  const head = `${e.name}: ${e.message}`;
+  const stack = String(e.stack || '').split('\n').map(l => l.trim())
+    .filter(l => l && l !== head).slice(0, 8);
+  return [`Tsuzuki ${VERSION}`, navigator.userAgent, new Date().toISOString(), head, ...stack].join('\n');
+}
+function showFailure(err) {
+  const details = errorDetails(err);
+  main.className = 'fade-in';
+  main.innerHTML = `<div class="stack failure">
+    <div class="empty"><div class="empty-mark">継</div>
+      <p class="empty-text">Hier ist etwas schiefgegangen. Deine Einträge sind unberührt — sie liegen weiter auf diesem Gerät.</p></div>
+    <p class="failure-hint">„App neu laden“ hilft meistens. Hilft es nicht, kopier die Details für eine Nachricht.</p>
+    <div class="data-pick"><button id="fail-reload">${RELOAD_LABEL}</button><button id="fail-copy">Details kopieren</button></div>
+    <pre class="failure-details" id="fail-details">${esc(details)}</pre>
+  </div>`;
+  document.getElementById('fail-reload').onclick = e => reloadApp(e.currentTarget);
+  document.getElementById('fail-copy').onclick = () => copyDetails(details);
+}
+async function copyDetails(details) {
+  try { await navigator.clipboard.writeText(details); toast('Details kopiert'); return; }
+  catch (e) { /* ohne Zwischenablage-API: markieren, dann kann man selbst kopieren */ }
+  const range = document.createRange();
+  range.selectNodeContents(document.getElementById('fail-details'));
+  const sel = getSelection();
+  sel.removeAllRanges(); sel.addRange(range);
+  let copied = false;
+  try { copied = document.execCommand('copy'); } catch (e) { /* bleibt markiert */ }
+  toast(copied ? 'Details kopiert' : 'Details markiert · jetzt kopieren');
+}
+// Fehler außerhalb des Aufbaus (Klick, Zeitgeber, Promise): Der Bildschirm ist
+// meist noch heil — darum nur ein leiser Hinweis; „Details“ öffnet die Meldung.
+function quietFailure(err) {
+  console.error('[tsuzuki]', err);
+  toast('Etwas ist schiefgegangen · deine Einträge sind unberührt', 'Details', () => showFailure(err));
+}
+window.addEventListener('error', e => quietFailure(e.error || e.message));
+window.addEventListener('unhandledrejection', e => quietFailure(e.reason));
 
 function renderWrite() {
   const isToday = activeDate === todayKey();
@@ -885,3 +939,4 @@ if ('serviceWorker' in navigator) {
 }
 
 if (view === 'write') openWrite(todayKey()); else render();
+window.__tsuzukiReady = true;   // für die Startmeldung in index.html: app.js ist angelaufen

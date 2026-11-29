@@ -13,6 +13,9 @@
 <title>Tsuzuki 続き</title>
 <script>/* Farbschema vor dem ersten Zeichnen — dieselbe Regel wie applyTheme() in app.js */
 try{var t=localStorage.getItem('tsuzuki.theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
+<meta name="tsuzuki-version" content="20261129-171854"><!-- deploy.js stempelt die Version -->
+<script>/* Frühe Fehler sammeln — für die Startmeldung am Ende, falls app.js nicht anläuft */
+window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.push(e.error&&e.error.stack||e.message||String(e));});</script>
 <style>
   :root{
     --ink:#1c1b1a; --paper:#f3efe6; --paper-deep:#ebe5d8; --card:#faf7f0;
@@ -204,6 +207,10 @@ try{var t=localStorage.getItem('tsuzuki.theme');if(t!=='light'&&t!=='dark')t=mat
     font-family:var(--serif);font-size:14px;}
   .theme-pick button + button,.data-pick button + button{border-left:1px solid var(--paper-deep);}
   .theme-pick button[aria-pressed=true]{background:var(--ink);color:var(--paper);}
+  .failure .data-pick{margin-top:0;}
+  .failure-hint{font-size:13px;line-height:1.6;color:var(--fade);text-align:center;margin:0;}
+  .failure-details{font-family:var(--mono);font-size:11px;line-height:1.5;color:var(--fade);white-space:pre-wrap;word-break:break-word;
+    border:1px solid var(--paper-deep);border-radius:3px;padding:8px 10px;margin:0;user-select:all;-webkit-user-select:all;}
   .help-status{margin-top:10px;}
   .help-sec .help-status p{font-size:13px;line-height:1.5;color:var(--fade);}
   .help-note{font-size:13px;line-height:1.6;color:var(--fade);font-style:italic;text-align:center;margin:10px 0 0;}
@@ -261,5 +268,28 @@ try{var t=localStorage.getItem('tsuzuki.theme');if(t!=='light'&&t!=='dark')t=mat
 <input type="file" id="import-input" accept=".md,text/markdown,text/plain">
 <script src="core.js"></script>
 <script src="app.js"></script>
+<script>/* Läuft app.js nicht an (halb aktualisierter Cache, alter Browser), bliebe die Seite
+   leer. Dann eine ruhige Meldung — und ein Knopf, der wie „App neu laden“ in der Hilfe nur
+   die eigenen Caches leert. Bewusst ES5 und ohne app.js. Einträge (localStorage) bleiben. */
+if(!window.__tsuzukiReady)(function(){
+  var m=document.getElementById('main'),v=document.querySelector('meta[name="tsuzuki-version"]');
+  m.innerHTML='<div class="stack failure"><div class="empty"><div class="empty-mark">継</div>'+
+    '<p class="empty-text">Tsuzuki konnte nicht starten. Deine Einträge sind unberührt — sie liegen weiter auf diesem Gerät.</p></div>'+
+    '<div class="data-pick"><button id="fail-reload">再 App neu laden</button></div><pre class="failure-details"></pre></div>';
+  m.querySelector('pre').textContent=['Tsuzuki '+(v?v.content:'?'),navigator.userAgent].concat(window.__tsuzukiErrors||[]).join('\n');
+  var b=document.getElementById('fail-reload');
+  b.onclick=function(){
+    var sw=navigator.serviceWorker,c=window.caches,scope=new URL('./',location.href).href;
+    function go(){location.reload();}
+    function own(n){return n.indexOf('tsuzuki-')===0;}
+    if(!window.fetch||!window.Promise)return go();
+    b.disabled=true;b.textContent='Lädt …';
+    fetch('index.html?frisch='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw r;
+      return Promise.all([
+        sw&&sw.getRegistrations?sw.getRegistrations().then(function(rs){return Promise.all(rs.filter(function(x){return x.scope===scope;}).map(function(x){return x.unregister();}));}):0,
+        c?c.keys().then(function(ks){return Promise.all(ks.filter(own).map(function(k){return c['delete'](k);}));}):0]).then(go,go);
+    },function(){b.disabled=false;b.textContent='Gerade keine Verbindung · später noch einmal';});
+  };
+})();</script>
 </body>
 </html>
