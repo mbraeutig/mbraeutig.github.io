@@ -214,8 +214,9 @@ function filteredEntries() {
       .map(k => Object.assign({ key: k }, entries[k]));
   }
   // Exakt wie in der Übersicht gezählt — @Franz trifft nicht @Franzi.
+  const ignoreCase = mergeCase();   // einmal lesen, nicht je Eintrag
   return Object.keys(entries)
-    .filter(k => entryHasToken(entries[k].text, filter.kind, filter.name, mergeCase()))
+    .filter(k => entryHasToken(entries[k].text, filter.kind, filter.name, ignoreCase))
     .sort().reverse()
     .map(k => Object.assign({ key: k }, entries[k]));
 }
@@ -290,13 +291,15 @@ function bindCardBodies() {
 }
 function openThread(key) { filter = { kind: 'thread', key }; view = 'filter'; render(); }
 function openToken(kind, name) {
-  // Zusammengefasst: Kopfzeile in der Schreibweise der Übersicht, egal welche angetippt wurde.
-  if (mergeCase()) {
-    const list = kind === '@' ? allTokens().people : allTokens().tags;
-    const key = tokenKey(name, true);
-    name = (list.find(([n]) => tokenKey(n, true) === key) || [name])[0];
-  }
-  filter = { kind, name }; view = 'filter'; render();
+  filter = { kind, name: overviewName(kind, name) }; view = 'filter'; render();
+}
+// Kopfzeile in der Schreibweise der Übersicht, egal welche angetippt wurde
+// (zusammengefasst: die häufigste; immer: NFC statt zerlegtem Umlaut).
+function overviewName(kind, name) {
+  const ignoreCase = mergeCase();
+  const tok = allTokens(), list = kind === '@' ? tok.people : tok.tags;
+  const key = tokenKey(name, ignoreCase);
+  return (list.find(([n]) => tokenKey(n, ignoreCase) === key) || [name])[0];
 }
 function openPeriod(p) { filter = { kind: 'period', unit: p.unit, from: p.from, to: p.to }; view = 'filter'; render(); }
 function openSearch(q) { filter = { kind: 'search', q }; view = 'filter'; render(); }
@@ -1019,6 +1022,8 @@ function renderHelp() {
   });
   main.querySelectorAll('[data-case-pick]').forEach(b => b.onclick = () => {
     setMergeCase(b.dataset.casePick === 'merge');
+    // Ein offener @/#-Filter (Hilfe von dort geöffnet) folgt der neuen Zählung.
+    if (filter && (filter.kind === '@' || filter.kind === '#')) filter.name = overviewName(filter.kind, filter.name);
     main.querySelectorAll('[data-case-pick]').forEach(o =>
       o.setAttribute('aria-pressed', String(o === b)));
     document.getElementById('case-note').textContent = caseNote();
