@@ -6,7 +6,7 @@
 
 // Kernlogik (Tokens, Datum, Markdown-Format) liegt in core.js — DOM-frei und getestet.
 const {
-  todayKey, addDays, dayHash, reflectPicks,
+  todayKey, addDays, isValidDay, dayHash, reflectPicks,
   isoWeekday, periodOf, shiftPeriod, keysInPeriod, periodPicks, kouOf, seasonOf,
   tokenize, extractTokens, entryHasToken, esc, buildMarkdown, parseMarkdown,
   backlinkIndex, threadKeys, appendRef,
@@ -14,6 +14,7 @@ const {
 
 const STORE = 'tsuzuki.entries.v1';
 const DRAFTS = 'tsuzuki.drafts.v1';   // ungespeicherte Entwürfe — überleben App-Neustart
+const EXPORTED = 'tsuzuki.exported';  // Tag des letzten Exports (JJJJ-MM-TT) — nur für die Hilfe
 
 const GREETINGS = [
   'Was trägst du heute?', 'Ein Gedanke genügt.', 'Wie war dieser Tag wirklich?',
@@ -271,7 +272,7 @@ async function exportMarkdown() {
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare) {
     const file = new File([blob], name, { type: 'text/markdown' });
     if (navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'Tsuzuki-Export' }); return; }
+      try { await navigator.share({ files: [file], title: 'Tsuzuki-Export' }); markExported(); return; }
       catch (e) { if (e.name === 'AbortError') return; /* sonst: Download als Rückfall */ }
     }
   }
@@ -281,7 +282,13 @@ async function exportMarkdown() {
   document.body.appendChild(a); a.click(); a.remove();
   // Nicht sofort freigeben — manche Browser brechen den Download sonst ab.
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+  markExported();
   toast('Export erstellt');
+}
+// Merkt sich nur den Tag — für „Zuletzt exportiert“ in der Hilfe, sonst nirgends.
+function markExported() {
+  try { localStorage.setItem(EXPORTED, todayKey()); } catch (e) { /* dann eben ohne Datum */ }
+  renderBackupStatus();
 }
 function importMarkdown(md) {
   const { entries: found, invalid, duplicate } = parseMarkdown(md);
@@ -657,6 +664,33 @@ const HELP = [
   ['候', 'Mikro-Jahreszeiten', 'Unter dem Datum steht leise eine der 72 alten japanischen ' +
     'Jahreszeiten, jede etwa fünf Tage lang.'],
 ];
+// Sicherungsstatus unter Export/Import: ob der Browser die Daten dauerhaft
+// bewahrt, und wann zuletzt exportiert wurde — ein Datum, keine Zählung, kein Mahnen.
+function exportedLabel(key) {
+  if (key === todayKey()) return 'heute';
+  if (key === addDays(todayKey(), -1)) return 'gestern';
+  const opts = { day: 'numeric', month: 'long' };
+  if (key.slice(0, 4) !== todayKey().slice(0, 4)) opts.year = 'numeric';
+  return fmtDay(key, opts);
+}
+function renderBackupStatus() {
+  const exp = document.getElementById('export-line');
+  if (!exp) return;                                         // Hilfe gerade nicht offen
+  let last = null;
+  try { last = localStorage.getItem(EXPORTED); } catch (e) { /* ohne Datum */ }
+  const text = last && isValidDay(last) ? `Zuletzt exportiert: ${exportedLabel(last)}.`
+    : Object.keys(entries).length ? 'Noch nicht exportiert.' : '';
+  exp.textContent = text;
+  exp.hidden = !text;
+  if (!navigator.storage?.persisted) return;                // Browser ohne Auskunft: lieber nichts sagen
+  navigator.storage.persisted().then(p => {
+    const el = document.getElementById('persist-line');
+    if (!el) return;
+    el.textContent = p ? 'Dein Browser bewahrt die Einträge dauerhaft.'
+      : 'Dein Browser darf die Einträge bei Platzmangel räumen. Ein Export sichert sie immer.';
+    el.hidden = false;
+  }).catch(() => {});
+}
 function renderHelp() {
   const c = themeChoice();
   const opt = (val, label) => `<button data-theme-pick="${val}" aria-pressed="${c === val}">${label}</button>`;
@@ -679,6 +713,7 @@ function renderHelp() {
       <div class="data-pick">
         <button id="do-export">出 Export</button><button id="do-import">入 Import</button>
       </div>
+      <div class="help-status" id="backup-status"><p id="persist-line" hidden></p><p id="export-line" hidden></p></div>
     </div></div>
     ${HELP.map(([g, h, p]) => `<div class="help-sec"><span class="help-glyph" aria-hidden="true">${g}</span>` +
       `<div><h3>${h}</h3><p>${p}</p></div></div>`).join('')}
@@ -687,6 +722,7 @@ function renderHelp() {
   document.getElementById('back').onclick = () => { view = helpReturn; renderQuiet(); };
   document.getElementById('do-export').onclick = exportMarkdown;
   document.getElementById('do-import').onclick = () => importInput.click();
+  renderBackupStatus();
   main.querySelectorAll('[data-theme-pick]').forEach(b => b.onclick = () => {
     setTheme(b.dataset.themePick);
     main.querySelectorAll('[data-theme-pick]').forEach(o =>
