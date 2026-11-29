@@ -327,9 +327,40 @@
     const sep = !text.trim() ? '' : text.endsWith('\n\n') ? '' : text.endsWith('\n') ? '\n' : '\n\n';
     return `${text.trim() ? text : ''}${sep}${REF} ${key} `;
   }
-  // Exakter Treffer (inkl. Groß/Klein) — passt so zur Zählung in der Übersicht.
-  function entryHasToken(text, kind, name) {
-    return tokenize(text).some(p => p.type === kind && p.value === name);
+  // Vergleichsschlüssel eines Namens. Standard: exakt (@Franzi ≠ @franzi).
+  // Mit ignoreCase (Option in der Hilfe, 7.1): ohne Groß/Klein, und der
+  // zerlegte Umlaut (macOS, NFD) gleich dem zusammengesetzten.
+  function tokenKey(name, ignoreCase = false) {
+    return ignoreCase ? name.normalize('NFC').toLowerCase() : name;
+  }
+  // Treffer passend zur Zählung in der Übersicht (countTokens).
+  function entryHasToken(text, kind, name, ignoreCase = false) {
+    const key = tokenKey(name, ignoreCase);
+    return tokenize(text).some(p => p.type === kind && tokenKey(p.value, ignoreCase) === key);
+  }
+  // Menschen & Themen über mehrere Texte: je Eintrag einmal gezählt, häufigste
+  // zuerst, bei Gleichstand alphabetisch. → { people: [[Name, Zahl]], tags: […] }
+  // Zusammengefasste Schreibweisen zeigen die häufigste (Gleichstand: groß zuerst).
+  function countTokens(texts, ignoreCase = false) {
+    const groups = { '@': new Map(), '#': new Map() };
+    texts.forEach(text => {
+      const seen = new Set();
+      tokenize(text).forEach(p => {
+        if (p.type !== '@' && p.type !== '#') return;
+        const key = tokenKey(p.value, ignoreCase);
+        const g = groups[p.type].get(key) || { count: 0, spellings: new Map() };
+        groups[p.type].set(key, g);
+        g.spellings.set(p.value, (g.spellings.get(p.value) || 0) + 1);
+        if (!seen.has(p.type + key)) { seen.add(p.type + key); g.count++; }
+      });
+    });
+    const list = kind => [...groups[kind].values()].map(g => {
+      const nfc = s => (s.normalize('NFC') === s ? 1 : 0);
+      const name = [...g.spellings].sort((a, b) =>
+        b[1] - a[1] || nfc(b[0]) - nfc(a[0]) || a[0].localeCompare(b[0], 'de', { caseFirst: 'upper' }))[0][0];
+      return [name, g.count];
+    }).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de'));
+    return { people: list('@'), tags: list('#') };
   }
 
   // ── Volltextsuche ─────────────────────────────────────────────
@@ -445,7 +476,7 @@
   const Core = {
     DAY_START_HOUR, dateKey, todayKey, addDays, isValidDay, dayNumber, sameDayYearsAgo, dayHash, reflectPicks,
     isoWeekday, periodOf, shiftPeriod, keysInPeriod, periodPicks, KOU, kouOf, kouRange, seasonOf,
-    tokenize, extractTokens, entryHasToken, searchWords, matchesAll, matchRanges,
+    tokenize, extractTokens, tokenKey, entryHasToken, countTokens, searchWords, matchesAll, matchRanges,
     esc, backlinkIndex, threadKeys, appendRef,
     buildMarkdown, parseMarkdown,
   };

@@ -13,7 +13,7 @@
 <title>Tsuzuki 続き</title>
 <script>/* Farbschema vor dem ersten Zeichnen — dieselbe Regel wie applyTheme() in app.js */
 try{var t=localStorage.getItem('tsuzuki.theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
-<meta name="tsuzuki-version" content="20261129-185426"><!-- deploy.js stempelt die Version -->
+<meta name="tsuzuki-version" content="20261129-190310"><!-- deploy.js stempelt die Version -->
 <script>/* Frühe Fehler sammeln — für die Startmeldung am Ende, falls app.js nicht anläuft */
 window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.push(e.error&&e.error.stack||e.message||String(e));});</script>
 <style>
@@ -215,6 +215,7 @@ window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.p
     border:1px solid var(--paper-deep);border-radius:3px;padding:8px 10px;margin:0;user-select:all;-webkit-user-select:all;}
   .install-text{font-size:15px;line-height:1.6;color:var(--body);margin:0 0 8px;}
   .install-note{font-size:13px;line-height:1.5;color:var(--fade);margin:0 0 12px;}
+  .help-sec p.case-note{margin-top:6px;}
   .help-status{margin-top:10px;}
   .card-link.undo-import{margin:4px 0 0;}
   .help-version{font-family:var(--mono);font-size:11px;letter-spacing:.5px;color:var(--fade);text-align:center;margin:0;}

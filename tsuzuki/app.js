@@ -8,7 +8,7 @@
 const {
   todayKey, addDays, isValidDay, dayHash, reflectPicks,
   isoWeekday, periodOf, shiftPeriod, keysInPeriod, periodPicks, kouOf, seasonOf,
-  tokenize, extractTokens, entryHasToken, searchWords, matchesAll, matchRanges,
+  tokenize, extractTokens, tokenKey, entryHasToken, countTokens, searchWords, matchesAll, matchRanges,
   esc, buildMarkdown, parseMarkdown,
   backlinkIndex, threadKeys, appendRef,
 } = TsuzukiCore;
@@ -174,16 +174,22 @@ function marked(text, words) {
 }
 
 // ── Derived ───────────────────────────────────────────────────
+// Häufigste zuerst; bei Gleichstand alphabetisch — stabile Reihenfolge (core.js).
 function allTokens() {
-  const people = {}, tags = {};
-  Object.values(entries).forEach(e => {
-    const t = extractTokens(e.text);
-    t.people.forEach(p => people[p] = (people[p] || 0) + 1);
-    t.tags.forEach(g => tags[g] = (tags[g] || 0) + 1);
-  });
-  // Häufigste zuerst; bei Gleichstand alphabetisch — stabile Reihenfolge.
-  const sort = o => Object.entries(o).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de'));
-  return { people: sort(people), tags: sort(tags) };
+  return countTokens(Object.values(entries).map(e => e.text), mergeCase());
+}
+// Groß/Klein bei @ und #: Standard „unterscheiden“; „zusammenfassen“ ist eine
+// Option in der Hilfe (7.1). Nur die Zählung und der Filter — der Text bleibt.
+const TOKEN_CASE = 'tsuzuki.tokenCase';
+let mergeCaseSet = null;   // in dieser Sitzung gewählt — trägt auch ohne schreibbaren Speicher
+function mergeCase() {
+  if (mergeCaseSet !== null) return mergeCaseSet;
+  try { return localStorage.getItem(TOKEN_CASE) === 'merge'; } catch (e) { return false; }
+}
+function setMergeCase(on) {
+  mergeCaseSet = on;
+  try { if (on) localStorage.setItem(TOKEN_CASE, 'merge'); else localStorage.removeItem(TOKEN_CASE); }
+  catch (e) { /* gilt dann nur für diese Sitzung */ }
 }
 function yearLabel({ yearsAgo, exact }) {
   const span = yearsAgo === 1 ? 'einem Jahr' : `${yearsAgo} Jahren`;
@@ -209,7 +215,7 @@ function filteredEntries() {
   }
   // Exakt wie in der Übersicht gezählt — @Franz trifft nicht @Franzi.
   return Object.keys(entries)
-    .filter(k => entryHasToken(entries[k].text, filter.kind, filter.name))
+    .filter(k => entryHasToken(entries[k].text, filter.kind, filter.name, mergeCase()))
     .sort().reverse()
     .map(k => Object.assign({ key: k }, entries[k]));
 }
@@ -283,7 +289,15 @@ function bindCardBodies() {
   });
 }
 function openThread(key) { filter = { kind: 'thread', key }; view = 'filter'; render(); }
-function openToken(kind, name) { filter = { kind, name }; view = 'filter'; render(); }
+function openToken(kind, name) {
+  // Zusammengefasst: Kopfzeile in der Schreibweise der Übersicht, egal welche angetippt wurde.
+  if (mergeCase()) {
+    const list = kind === '@' ? allTokens().people : allTokens().tags;
+    const key = tokenKey(name, true);
+    name = (list.find(([n]) => tokenKey(n, true) === key) || [name])[0];
+  }
+  filter = { kind, name }; view = 'filter'; render();
+}
 function openPeriod(p) { filter = { kind: 'period', unit: p.unit, from: p.from, to: p.to }; view = 'filter'; render(); }
 function openSearch(q) { filter = { kind: 'search', q }; view = 'filter'; render(); }
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -681,16 +695,10 @@ function bindPeriodLinks() {
 
 // Menschen & Themen eines Zeitraums — als Namen, ohne Zahlen.
 function periodTokens(keys) {
-  const count = { '@': {}, '#': {} };
-  keys.forEach(k => {
-    const t = extractTokens(entries[k].text);
-    t.people.forEach(n => { count['@'][n] = (count['@'][n] || 0) + 1; });
-    t.tags.forEach(n => { count['#'][n] = (count['#'][n] || 0) + 1; });
-  });
-  const sorted = kind => Object.entries(count[kind])
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de')).slice(0, TOKEN_LIMIT)
+  const tok = countTokens(keys.map(k => entries[k].text), mergeCase());
+  const chips = (kind, list) => list.slice(0, TOKEN_LIMIT)
     .map(([name]) => `<button class="tok-btn ${kind === '@' ? 'person' : 'tag'}" data-kind="${kind}" data-name="${esc(name)}">${kind}${esc(name)}</button>`);
-  return [...sorted('@'), ...sorted('#')].join('');
+  return [...chips('@', tok.people), ...chips('#', tok.tags)].join('');
 }
 
 function periodCard(pp) {
@@ -867,7 +875,6 @@ const HELP = [
     'Ein leer festgehaltener Tag wird entfernt (mit „Rückgängig“).'],
   ['@', 'Menschen und Themen', '<span class="c-person">@Namen</span> und <span class="c-tag">#Themen</span> ' +
     'erkennt Tsuzuki von selbst, ganz ohne Verwaltung. Ein Tipp darauf zeigt alle Einträge dazu. ' +
-    'Groß- und Kleinschreibung zählt: @Franzi und @franzi sind zwei. ' +
     'Ein Eintrag mit <span class="c-tag">#bleibt</span> kommt im Erinnerungsweg öfter wieder.'],
   ['省', 'Zurückblicken', 'Hier kommt Vergangenes zurück: der letzte Eintrag, was vor einem Jahr ' +
     '(oder um diese Zeit, in derselben Mikro-Jahreszeit) war, und ein zufälliger Erinnerungsweg. Sonntags und montags die Woche, ' +
@@ -983,7 +990,7 @@ function renderHelp() {
       ${undoImportButton()}
     </div></div>
     ${HELP.map(([g, h, p]) => `<div class="help-sec"><span class="help-glyph" aria-hidden="true">${g}</span>` +
-      `<div><h3>${h}</h3><p>${p}</p></div></div>`).join('')}
+      `<div><h3>${h}</h3><p>${p}</p>${g === '@' ? caseSetting() : ''}</div></div>`).join('')}
     <div class="help-sec"><span class="help-glyph" aria-hidden="true">再</span><div>
       <h3>App neu laden</h3>
       <p>Falls Tsuzuki hängt oder eine neue Version nicht ankommt: lädt die App frisch aus dem Netz.
@@ -1010,6 +1017,26 @@ function renderHelp() {
     main.querySelectorAll('[data-theme-pick]').forEach(o =>
       o.setAttribute('aria-pressed', String(o === b)));
   });
+  main.querySelectorAll('[data-case-pick]').forEach(b => b.onclick = () => {
+    setMergeCase(b.dataset.casePick === 'merge');
+    main.querySelectorAll('[data-case-pick]').forEach(o =>
+      o.setAttribute('aria-pressed', String(o === b)));
+    document.getElementById('case-note').textContent = caseNote();
+  });
+}
+// Groß/Klein bei @ und # — Standard unterscheiden, auf Wunsch zusammenfassen (7.1).
+function caseNote() {
+  return mergeCase()
+    ? '@Franzi und @franzi sind eine Person; angezeigt wird die häufigste Schreibweise.'
+    : 'Groß- und Kleinschreibung zählt: @Franzi und @franzi sind zwei.';
+}
+function caseSetting() {
+  const on = mergeCase();
+  const opt = (val, label) =>
+    `<button data-case-pick="${val}" aria-pressed="${on === (val === 'merge')}">${label}</button>`;
+  return `<p class="case-note" id="case-note">${caseNote()}</p>` +
+    `<div class="theme-pick" role="group" aria-label="Groß- und Kleinschreibung bei @ und #">` +
+    `${opt('exact', 'Unterscheiden')}${opt('merge', 'Zusammenfassen')}</div>`;
 }
 
 helpBtn.addEventListener('click', openHelp);
