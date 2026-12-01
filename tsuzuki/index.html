@@ -14,7 +14,7 @@
 <script>/* Farbschema vor dem ersten Zeichnen — dieselbe Regel wie applyTheme() in app.js */
 (function(){var t;try{t=localStorage.getItem('tsuzuki.theme');}catch(e){/* gesperrt: dann gilt das System */}
 try{if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}})();</script>
-<meta name="tsuzuki-version" content="20261201-084715"><!-- deploy.js stempelt die Version -->
+<meta name="tsuzuki-version" content="20261201-085541"><!-- deploy.js stempelt die Version -->
 <script>/* Frühe Fehler sammeln — für die Startmeldung am Ende, falls app.js nicht anläuft */
 window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.push(e.error&&e.error.stack||e.message||String(e));});</script>
 <style>
@@ -42,8 +42,10 @@ window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.p
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);font-family:var(--serif);}
-  body{min-height:100dvh;}
-  .shell{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;
+  /* Höhe über 100 % statt 100dvh: dvh ist auf manchen Android-Geräten (randlose PWA) größer
+     als die sichtbare Fläche — dann rutscht „Festhalten“ unter die Leiste und man muss scrollen. */
+  html,body{height:100%;}
+  .shell{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;
     padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);}
   header{display:flex;justify-content:space-between;align-items:center;
     padding:18px 22px 10px;border-bottom:1px solid var(--paper-deep);}
