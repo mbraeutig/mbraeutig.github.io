@@ -260,8 +260,8 @@
   }
 
   // ── @Personen / #Themen ───────────────────────────────────────
-  // · Unicode-Buchstaben aller Schriften (@Łukasz, @田中, #café, auch NFD-Umlaute)
-  // · Bindestrich im Namen (@Anna-Lena, #self-care), nicht am Ende
+  // · Unicode-Buchstaben aller Schriften (@Łucja, @田中, #café, auch NFD-Umlaute)
+  // · Bindestrich im Namen (@Eva-Maria, #self-care), nicht am Ende
   // · Nicht direkt nach Buchstabe/Ziffer, „/“ oder „&“ → keine E-Mails,
   //   keine URL-Anker (…/#top, …seite#abschnitt), kein C#, keine &#123;
   // · Mindestens ein Buchstabe → #1, #2024 sind keine Themen (wie in Obsidian)
@@ -334,7 +334,7 @@
   }
   // Vergleichsschlüssel eines Namens. Immer NFC: der zerlegte Umlaut (macOS)
   // und der zusammengesetzte sind für Unicode derselbe Text, kein Unterschied
-  // der Schreibweise. Standard sonst exakt (@Franzi ≠ @franzi); mit ignoreCase
+  // der Schreibweise. Standard sonst exakt (@Nico ≠ @nico); mit ignoreCase
   // (Option in der Hilfe, 7.1) auch ohne Groß/Klein.
   function tokenKey(name, ignoreCase = false) {
     const nfc = name.normalize('NFC');

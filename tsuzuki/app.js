@@ -235,7 +235,7 @@ function filteredKeys() {
   // Faden: alles, was über ↩-Verweise zusammenhängt — chronologisch.
   if (filter.kind === 'thread') return threadKeys(texts(), filter.key, backlinks());
   // Suche: alle Wörter, nachsichtig (siehe core.js). @/#: exakt wie in der
-  // Übersicht gezählt — @Franz trifft nicht @Franzi. Beide neueste zuerst.
+  // Übersicht gezählt — @Nic trifft nicht @Nico. Beide neueste zuerst.
   let hit;
   if (filter.kind === 'search') {
     const words = searchWords(filter.q);
@@ -548,7 +548,7 @@ function renderWrite() {
     </div>
     ${kouLine(activeDate)}
     <div class="prompt">${esc(greeting)}</div>
-    <textarea id="ta" aria-label="Eintrag" placeholder="Kaffee mit @Franzi #chillen …" spellcheck="true"></textarea>
+    <textarea id="ta" aria-label="Eintrag" placeholder="Kaffee mit @Nico #chillen …" spellcheck="true"></textarea>
     <div class="chip-row" id="chips"></div>
     <div class="write-foot">
       <span class="word-count" id="word-count"></span>
@@ -1027,8 +1027,8 @@ function renderHelp() {
 // Groß/Klein bei @ und # — Standard unterscheiden, auf Wunsch zusammenfassen (7.1).
 function caseNote() {
   return mergeCase()
-    ? '@Franzi und @franzi sind eine Person; angezeigt wird die häufigste Schreibweise.'
-    : 'Groß- und Kleinschreibung zählt: @Franzi und @franzi sind zwei.';
+    ? '@Nico und @nico sind eine Person; angezeigt wird die häufigste Schreibweise.'
+    : 'Groß- und Kleinschreibung zählt: @Nico und @nico sind zwei.';
 }
 function caseSetting() {
   return `<p class="case-note" id="case-note">${caseNote()}</p>` +
