@@ -1,7 +1,7 @@
 // Tsuzuki Service Worker — Offline-First, schlicht.
 // CACHE wird von deploy.js bei jedem Deploy neu gestempelt. Ohne neuen Namen
 // bekämen installierte Apps nie neuen Code (Cache-First).
-const CACHE = 'tsuzuki-20261129-191709';
+const CACHE = 'tsuzuki-20261201-084715';
 const ASSETS = [
   'index.html', 'core.js', 'app.js', 'manifest.webmanifest',
   'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png'
@@ -22,9 +22,14 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  // Ausdrücklich frische Abrufe („App neu laden“: Verbindungsprüfung mit ?frisch=,
+  // cache:'reload' für den HTTP-Cache) gehen am Cache vorbei und landen nicht
+  // darin — sonst legten sie den gerade geleerten Cache gleich wieder an.
+  const fresh = e.request.cache === 'reload' || e.request.cache === 'no-store' ||
+    new URL(e.request.url).search !== '';
   e.respondWith(
-    caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
-      if (res.ok) {
+    (fresh ? Promise.resolve(null) : caches.match(e.request)).then(hit => hit || fetch(e.request).then(res => {
+      if (res.ok && !fresh) {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
       }

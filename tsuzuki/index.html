@@ -12,8 +12,9 @@
 <meta name="apple-mobile-web-app-title" content="Tsuzuki">
 <title>Tsuzuki 続き</title>
 <script>/* Farbschema vor dem ersten Zeichnen — dieselbe Regel wie applyTheme() in app.js */
-try{var t=localStorage.getItem('tsuzuki.theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
-<meta name="tsuzuki-version" content="20261129-191709"><!-- deploy.js stempelt die Version -->
+(function(){var t;try{t=localStorage.getItem('tsuzuki.theme');}catch(e){/* gesperrt: dann gilt das System */}
+try{if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+<meta name="tsuzuki-version" content="20261201-084715"><!-- deploy.js stempelt die Version -->
 <script>/* Frühe Fehler sammeln — für die Startmeldung am Ende, falls app.js nicht anläuft */
 window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.push(e.error&&e.error.stack||e.message||String(e));});</script>
 <style>
@@ -109,7 +110,9 @@ window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.p
   @keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
   @media (prefers-reduced-motion:reduce){.fade-in{animation:none;}}
 
-  /* write */
+  /* write — das Textfeld füllt den freien Platz, so sitzt „Festhalten“ unten an der Leiste */
+  main.write{display:flex;flex-direction:column;}
+  main.write textarea{flex:1 0 auto;}
   .date-line{font-size:11.5px;letter-spacing:1px;color:var(--fade);font-family:var(--mono);
     margin-bottom:18px;display:flex;align-items:center;gap:10px;}
   /* 44×44-px-Tippfläche; negative Ränder halten die Zeile optisch so schmal wie zuvor */
@@ -297,12 +300,14 @@ if(!window.__tsuzukiReady)(function(){
   m.querySelector('pre').textContent=['Tsuzuki '+(v?v.content:'?'),navigator.userAgent].concat(window.__tsuzukiErrors||[]).join('\n');
   var b=document.getElementById('fail-reload');
   b.onclick=function(){
-    var sw=navigator.serviceWorker,c=window.caches,scope=new URL('./',location.href).href;
+    var sw=navigator.serviceWorker,c=window.caches,scope;
     function go(){location.reload();}
     function own(n){return n.indexOf('tsuzuki-')===0;}
-    if(!window.fetch||!window.Promise)return go();
+    if(!window.fetch||!window.Promise||!window.URL)return go();
+    scope=new URL('./',location.href).href;
     b.disabled=true;b.textContent='Lädt …';
-    fetch('index.html?frisch='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw r;
+    /* Erst prüfen (eine Antwort ohne ok zählt wie kein Netz), dann räumen. */
+    fetch('index.html?frisch='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw r;}).then(function(){
       return Promise.all([
         sw&&sw.getRegistrations?sw.getRegistrations().then(function(rs){return Promise.all(rs.filter(function(x){return x.scope===scope;}).map(function(x){return x.unregister();}));}):0,
         c?c.keys().then(function(ks){return Promise.all(ks.filter(own).map(function(k){return c['delete'](k);}));}):0]).then(go,go);

@@ -6,7 +6,7 @@
 
 // Kernlogik (Tokens, Datum, Markdown-Format) liegt in core.js — DOM-frei und getestet.
 const {
-  todayKey, addDays, isValidDay, dayHash, reflectPicks,
+  keyDate, todayKey, addDays, isValidDay, dayHash, reflectPicks,
   isoWeekday, periodOf, shiftPeriod, keysInPeriod, periodPicks, kouOf, seasonOf,
   tokenize, extractTokens, tokenKey, entryHasToken, countTokens, searchWords, matchesAll, matchRanges,
   esc, buildMarkdown, parseMarkdown,
@@ -37,6 +37,7 @@ const EMPTY = [
 const TOKEN_LIMIT = 8;      // Menschen/Themen im Rückblick: so viele, dann „+ N weitere“
 
 // ── State ─────────────────────────────────────────────────────
+const prefs = new Map();    // in dieser Sitzung gesetzte Einstellungen (siehe pref)
 let entries = loadEntries();
 let drafts = loadDrafts();  // { 'JJJJ-MM-TT': text } — nur Tage, deren Text vom Eintrag abweicht
 // Reflect-First: Start auf Rückblick, außer es gibt noch nichts.
@@ -47,9 +48,21 @@ let greeting = '';          // Impuls-Satz — wird nur beim Öffnen eines Tages
 let tokensExpanded = { '@': false, '#': false }; // „+ N weitere“ aufgeklappt?
 
 // ── Persistence ───────────────────────────────────────────────
+// Kleine Werte (Einstellungen, Merker): was in dieser Sitzung gesetzt wurde,
+// gilt auch dann, wenn localStorage nicht schreibbar ist (privates Fenster).
+function pref(key) {
+  if (prefs.has(key)) return prefs.get(key);
+  try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+// value null = entfernen.
+function setPref(key, value) {
+  prefs.set(key, value);
+  try { if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value); }
+  catch (e) { /* gilt dann nur für diese Sitzung */ }
+}
 function load(key) {
   try {
-    const v = JSON.parse(localStorage.getItem(key));
+    const v = JSON.parse(pref(key));
     return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   } catch (e) { return {}; }
 }
@@ -70,7 +83,10 @@ function loadDrafts() {
   return out;
 }
 // true = gespeichert. Bei false hat der Aufrufer den alten Stand wiederherzustellen.
+// Jede Änderung an entries läuft hierüber — darum verwirft save() das Abgeleitete.
+let revision = 0;
 function save() {
+  revision++;
   try { localStorage.setItem(STORE, JSON.stringify(entries)); return true; }
   catch (e) { toast('Speichern fehlgeschlagen — Speicher voll? Nichts wurde verändert.'); return false; }
 }
@@ -97,27 +113,32 @@ function requestPersist() {
 }
 
 // ── Date display ──────────────────────────────────────────────
+// Ein Formatierer je Optionssatz, einmal gebaut — toLocaleDateString baut ihn
+// bei jedem Aufruf neu, und eine Jahres- oder Suchliste hat Hunderte Karten.
+const formatters = new Map();
+function fmtDay(key, opts) {
+  const d = keyDate(key);
+  // Beschädigter Schlüssel (kein Datum): roh zeigen — format() würfe einen Fehler.
+  if (Number.isNaN(d.getTime())) return key;
+  const id = JSON.stringify(opts);
+  if (!formatters.has(id)) formatters.set(id, new Intl.DateTimeFormat('de-DE', opts));
+  return formatters.get(id).format(d);
+}
 function humanDate(key) {
-  const [y, m, d] = key.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('de-DE',
-    { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  return fmtDay(key, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
-function shortDate(key) {
-  // „21. Nov.“ — mit Jahr, sobald es nicht das laufende ist („21. Nov. 2025“).
-  const [y, m, d] = key.split('-').map(Number);
-  const opts = { day: 'numeric', month: 'short' };
-  if (y !== Number(todayKey().slice(0, 4))) opts.year = 'numeric';
-  return new Date(y, m - 1, d).toLocaleDateString('de-DE', opts);
+// „21. Nov.“ — mit Jahr, sobald es nicht das laufende ist („21. Nov. 2025“).
+function shortDate(key, month = 'short') {
+  const opts = { day: 'numeric', month };
+  if (key.slice(0, 4) !== todayKey().slice(0, 4)) opts.year = 'numeric';
+  return fmtDay(key, opts);
 }
-function relativeDay(key) {
+function relativeDay(key, fmt = humanDate) {
   if (key === todayKey()) return 'heute';
   if (key === addDays(todayKey(), -1)) return 'gestern';
-  return humanDate(key);
+  return fmt(key);
 }
-function fmtDay(key, opts) {
-  const [y, m, d] = key.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('de-DE', opts);
-}
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 function weekdayShort(key) { return fmtDay(key, { weekday: 'short' }).replace('.', ''); }
 function monthName(key) { return fmtDay(key, { month: 'long' }); }
 // „16.–22. Nov. 2026“ · „30. Nov. – 6. Dez. 2026“ · „November 2026“ · „2026“
@@ -125,9 +146,11 @@ function periodLabel(p) {
   if (p.unit === 'year') return p.from.slice(0, 4);
   if (p.unit === 'month') return fmtDay(p.from, { month: 'long', year: 'numeric' });
   const end = fmtDay(p.to, { day: 'numeric', month: 'short', year: 'numeric' });
-  return p.from.slice(0, 7) === p.to.slice(0, 7)
-    ? `${Number(p.from.slice(8))}.–${end}`
-    : `${fmtDay(p.from, { day: 'numeric', month: 'short' })} – ${end}`;
+  if (p.from.slice(0, 7) === p.to.slice(0, 7)) return `${Number(p.from.slice(8))}.–${end}`;
+  // Über den Jahreswechsel trägt auch der Anfang sein Jahr („28. Dez. 2026 – 3. Jan. 2027“).
+  const startOpts = { day: 'numeric', month: 'short' };
+  if (p.from.slice(0, 4) !== p.to.slice(0, 4)) startOpts.year = 'numeric';
+  return `${fmtDay(p.from, startOpts)} – ${end}`;
 }
 function firstLine(text) { return (text.split('\n').find(l => l.trim()) || '').trim(); }
 // Klartext für eine Zeile: Verweise lesbar („↩ 22. Nov. 2025“ statt ISO).
@@ -140,15 +163,29 @@ function kouLine(key) {
   const k = kouOf(key);
   return `<div class="kou" title="${esc(k.reading)}"><span class="kou-kanji" lang="ja">${esc(k.kanji)}</span>${esc(k.de)}</div>`;
 }
-function texts() { return Object.fromEntries(Object.entries(entries).map(([k, v]) => [k, v.text])); }
+// Aus entries Abgeleitetes — einmal je Stand (revision, siehe save()) berechnet,
+// nicht bei jedem Rendern über alle Einträge.
+const memo = new Map();
+function derived(name, compute) {
+  const id = `${name}@${revision}`;
+  if (!memo.has(id)) {
+    for (const k of memo.keys()) if (k.startsWith(`${name}@`)) memo.delete(k);
+    memo.set(id, compute());
+  }
+  return memo.get(id);
+}
+function texts() {
+  return derived('texts', () => Object.fromEntries(Object.entries(entries).map(([k, v]) => [k, v.text])));
+}
 // #bleibt als Lesezeichen (Konvention, 7.4): solche Tage bringt der Erinnerungsweg
 // öfter zurück. Hier ohne Groß/Klein — #Bleibt am Satzanfang meint dasselbe.
 const BOOKMARK = 'bleibt';
 function bookmarked() {
-  return Object.keys(entries).filter(k =>
-    extractTokens(entries[k].text).tags.some(t => t.toLowerCase() === BOOKMARK));
+  return derived('bookmarked', () =>
+    Object.keys(entries).filter(k => entryHasToken(entries[k].text, '#', BOOKMARK, true)));
 }
-let backlinks = {};   // { Tag: [Tage, die darauf verweisen] } — bei jedem render() neu abgeleitet
+// { Tag: [Tage, die darauf verweisen] }
+function backlinks() { return derived('backlinks', () => backlinkIndex(texts())); }
 
 // ── Tokens im Text ────────────────────────────────────────────
 // words (Suche): Fundstellen im Fließtext als <mark>, getroffene Tokens als „hit“.
@@ -176,49 +213,38 @@ function marked(text, words) {
 // ── Derived ───────────────────────────────────────────────────
 // Häufigste zuerst; bei Gleichstand alphabetisch — stabile Reihenfolge (core.js).
 function allTokens() {
-  return countTokens(Object.values(entries).map(e => e.text), mergeCase());
+  const ignoreCase = mergeCase();
+  return derived(`tokens-${ignoreCase}`, () => countTokens(Object.values(entries).map(e => e.text), ignoreCase));
 }
 // Groß/Klein bei @ und #: Standard „unterscheiden“; „zusammenfassen“ ist eine
 // Option in der Hilfe (7.1). Nur die Zählung und der Filter — der Text bleibt.
 const TOKEN_CASE = 'tsuzuki.tokenCase';
-let mergeCaseSet = null;   // in dieser Sitzung gewählt — trägt auch ohne schreibbaren Speicher
-function mergeCase() {
-  if (mergeCaseSet !== null) return mergeCaseSet;
-  try { return localStorage.getItem(TOKEN_CASE) === 'merge'; } catch (e) { return false; }
-}
-function setMergeCase(on) {
-  mergeCaseSet = on;
-  try { if (on) localStorage.setItem(TOKEN_CASE, 'merge'); else localStorage.removeItem(TOKEN_CASE); }
-  catch (e) { /* gilt dann nur für diese Sitzung */ }
-}
+function mergeCase() { return pref(TOKEN_CASE) === 'merge'; }
+function setMergeCase(on) { setPref(TOKEN_CASE, on ? 'merge' : null); }
 function yearLabel({ yearsAgo, exact }) {
   const span = yearsAgo === 1 ? 'einem Jahr' : `${yearsAgo} Jahren`;
   return exact ? `Vor ${span}` : `Um diese Zeit vor ${span}`;
 }
 function filteredEntries() {
   if (!filter) return [];
+  return filteredKeys().map(k => Object.assign({ key: k }, entries[k]));
+}
+function filteredKeys() {
   // Zeitraum: chronologisch, damit sich Woche/Monat/Jahr wie eine Erzählung liest.
-  if (filter.kind === 'period') {
-    return keysInPeriod(Object.keys(entries), filter).map(k => Object.assign({ key: k }, entries[k]));
-  }
+  if (filter.kind === 'period') return keysInPeriod(Object.keys(entries), filter);
   // Faden: alles, was über ↩-Verweise zusammenhängt — chronologisch.
-  if (filter.kind === 'thread') {
-    return threadKeys(texts(), filter.key).map(k => Object.assign({ key: k }, entries[k]));
-  }
-  // Suche: alle Wörter, nachsichtig (siehe core.js), neueste zuerst.
+  if (filter.kind === 'thread') return threadKeys(texts(), filter.key, backlinks());
+  // Suche: alle Wörter, nachsichtig (siehe core.js). @/#: exakt wie in der
+  // Übersicht gezählt — @Franz trifft nicht @Franzi. Beide neueste zuerst.
+  let hit;
   if (filter.kind === 'search') {
     const words = searchWords(filter.q);
-    return Object.keys(entries)
-      .filter(k => matchesAll(entries[k].text, words))
-      .sort().reverse()
-      .map(k => Object.assign({ key: k }, entries[k]));
+    hit = text => matchesAll(text, words);
+  } else {
+    const ignoreCase = mergeCase();   // einmal lesen, nicht je Eintrag
+    hit = text => entryHasToken(text, filter.kind, filter.name, ignoreCase);
   }
-  // Exakt wie in der Übersicht gezählt — @Franz trifft nicht @Franzi.
-  const ignoreCase = mergeCase();   // einmal lesen, nicht je Eintrag
-  return Object.keys(entries)
-    .filter(k => entryHasToken(entries[k].text, filter.kind, filter.name, ignoreCase))
-    .sort().reverse()
-    .map(k => Object.assign({ key: k }, entries[k]));
+  return Object.keys(entries).filter(k => hit(entries[k].text)).sort().reverse();
 }
 
 // ── Actions ───────────────────────────────────────────────────
@@ -277,22 +303,9 @@ function continueFrom(key) {
   setDraft(tk, appendRef(currentText(tk), key));
   openWrite(tk, CONTINUE_GREETING);
 }
-// Ein Tipp auf den Text einer Karte öffnet diesen Tag im Schreiben — dort
-// lässt er sich ändern oder (leer festgehalten) entfernen. Tokens und ↩ im
-// Text behalten ihren eigenen Tipp; markierter Text (Kopieren) öffnet nichts.
-function bindCardBodies() {
-  main.querySelectorAll('.card[data-day] .card-body').forEach(el => {
-    el.onclick = e => {
-      if (e.target.closest('[role="button"], button')) return;
-      if (String(window.getSelection?.() || '')) return;
-      openWrite(el.closest('.card').dataset.day);
-    };
-  });
-}
-function openThread(key) { filter = { kind: 'thread', key }; view = 'filter'; render(); }
-function openToken(kind, name) {
-  filter = { kind, name: overviewName(kind, name) }; view = 'filter'; render();
-}
+function openFilter(f) { filter = f; view = 'filter'; render(); }
+function openThread(key) { openFilter({ kind: 'thread', key }); }
+function openToken(kind, name) { openFilter({ kind, name: overviewName(kind, name) }); }
 // Kopfzeile in der Schreibweise der Übersicht, egal welche angetippt wurde
 // (zusammengefasst: die häufigste; immer: NFC statt zerlegtem Umlaut).
 function overviewName(kind, name) {
@@ -301,8 +314,8 @@ function overviewName(kind, name) {
   const key = tokenKey(name, ignoreCase);
   return (list.find(([n]) => tokenKey(n, ignoreCase) === key) || [name])[0];
 }
-function openPeriod(p) { filter = { kind: 'period', unit: p.unit, from: p.from, to: p.to }; view = 'filter'; render(); }
-function openSearch(q) { filter = { kind: 'search', q }; view = 'filter'; render(); }
+function openPeriod(p) { openFilter({ kind: 'period', unit: p.unit, from: p.from, to: p.to }); }
+function openSearch(q) { openFilter({ kind: 'search', q }); }
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
 // ── Export / Import ───────────────────────────────────────────
@@ -333,7 +346,7 @@ async function exportMarkdown() {
 }
 // Merkt sich nur den Tag — für „Zuletzt exportiert“ in der Hilfe, sonst nirgends.
 function markExported() {
-  try { localStorage.setItem(EXPORTED, todayKey()); } catch (e) { /* dann eben ohne Datum */ }
+  setPref(EXPORTED, todayKey());
   renderBackupStatus();
 }
 function importMarkdown(md) {
@@ -373,15 +386,10 @@ function importMarkdown(md) {
 // alles löschen würde, was man seither geschrieben hat. Rückgängig entfernt nur
 // Tage, die seit dem Import unverändert sind (edited === at). Gilt bis zum
 // nächsten Import, der etwas hinzufügt.
-function rememberImport(rec) {
-  try { localStorage.setItem(LAST_IMPORT, JSON.stringify(rec)); } catch (e) { /* dann ohne Rückweg */ }
-}
+function rememberImport(rec) { setPref(LAST_IMPORT, JSON.stringify(rec)); }
 function lastImport() {
-  try {
-    const r = JSON.parse(localStorage.getItem(LAST_IMPORT));
-    if (r && typeof r.at === 'number' && Array.isArray(r.keys)) return r;
-  } catch (e) { /* unbrauchbar = keiner */ }
-  return null;
+  const r = load(LAST_IMPORT);   // unbrauchbar = {} = keiner
+  return typeof r.at === 'number' && Array.isArray(r.keys) ? r : null;
 }
 function undoableKeys(rec) {
   return rec.keys.filter(k => typeof k === 'string' && entries[k] && entries[k].edited === rec.at);
@@ -394,9 +402,9 @@ function undoImport() {
   const removed = {};
   keys.forEach(k => { removed[k] = entries[k]; delete entries[k]; });
   if (keys.length && !save()) { Object.assign(entries, removed); return; }   // alles oder nichts
-  try { localStorage.removeItem(LAST_IMPORT); } catch (e) { /* egal */ }
+  setPref(LAST_IMPORT, null);
   const n = keys.length;
-  const parts = [n ? `Import rückgängig · ${n} ${n === 1 ? 'Tag' : 'Tage'} entfernt` : 'Nichts mehr zu entfernen'];
+  const parts = [n ? `Import rückgängig · ${plural(n, 'Tag', 'Tage')} entfernt` : 'Nichts mehr zu entfernen'];
   if (kept) parts.push(`${kept} seither geändert — ${kept === 1 ? 'bleibt' : 'bleiben'}`);
   toast(parts.join(' · '));
   render();
@@ -415,11 +423,9 @@ const helpBtn = document.getElementById('help-btn');
 // setzt dieselbe Regel schon vor dem ersten Zeichnen (kein Aufblitzen).
 const THEME = 'tsuzuki.theme';
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
-let themeSet = null;   // in dieser Sitzung gewählt — trägt auch, wenn localStorage nicht schreibbar ist
 function themeChoice() {
-  if (themeSet) return themeSet;
-  try { const t = localStorage.getItem(THEME); return t === 'light' || t === 'dark' ? t : 'auto'; }
-  catch { return 'auto'; }
+  const t = pref(THEME);
+  return t === 'light' || t === 'dark' ? t : 'auto';
 }
 function applyTheme() {
   const c = themeChoice();
@@ -431,9 +437,7 @@ function applyTheme() {
   if (meta && paper) meta.setAttribute('content', paper);
 }
 function setTheme(choice) {
-  themeSet = choice;
-  try { if (choice === 'auto') localStorage.removeItem(THEME); else localStorage.setItem(THEME, choice); }
-  catch { /* nicht schreibbar (privates Fenster o. Ä.): gilt dann nur für diese Sitzung */ }
+  setPref(THEME, choice === 'auto' ? null : choice);
   applyTheme();
 }
 applyTheme();
@@ -463,9 +467,8 @@ function render() {
   // Fehlermeldung; die Leiste bleibt bedienbar.
   try {
     renderedDay = todayKey();
-    backlinks = backlinkIndex(texts());
     const n = Object.keys(entries).length;
-    headMeta.textContent = n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}` : '—';
+    headMeta.textContent = n ? plural(n, 'Eintrag', 'Einträge') : '—';
     if (view === 'write') renderWrite();
     else if (view === 'reflect') renderReflect();
     else if (view === 'filter') renderFilter();
@@ -484,6 +487,9 @@ function render() {
 // Kintsugi — Zerbrochenes wird sichtbar geflickt, nicht versteckt.
 // Startet app.js gar nicht erst, übernimmt das Skript am Ende von index.html.
 const VERSION = document.querySelector('meta[name="tsuzuki-version"]')?.content || 'dev';
+// Vor den Fehler-Listenern unten: showFailure() braucht es, auch wenn der Start
+// später abbricht (sonst TDZ-Fehler beim Tipp auf „Details“).
+const RELOAD_LABEL = '再 Neu laden';
 function errorDetails(err) {
   const e = err instanceof Error ? err
     : { name: 'Fehler', message: String(err?.message ?? err), stack: '' };
@@ -522,7 +528,9 @@ function quietFailure(err) {
   console.error('[tsuzuki]', err);
   toast('Etwas ist schiefgegangen · deine Einträge sind unberührt', 'Details', () => showFailure(err));
 }
-window.addEventListener('error', e => quietFailure(e.error || e.message));
+// Ohne e.error ist es ein fremdes Skript (Erweiterung, anderer Origin: nur
+// „Script error.“) — kein Grund, Tsuzuki-Nutzer zu beunruhigen.
+window.addEventListener('error', e => { if (e.error) quietFailure(e.error); });
 window.addEventListener('unhandledrejection', e => quietFailure(e.reason));
 
 function renderWrite() {
@@ -531,7 +539,7 @@ function renderWrite() {
 
   // Das Gerüst wird einmal pro Tag/Ansicht gebaut — beim Tippen nie neu
   // (sonst springt der Cursor, die Tastatur-Komposition bricht ab, Undo geht verloren).
-  main.className = 'fade-in';
+  main.className = 'fade-in write';
   main.innerHTML = `
     <div class="date-line">
       <button class="date-nav" id="day-prev" aria-label="Tag davor">‹</button>
@@ -623,22 +631,11 @@ function renderReflect() {
   main.className = '';
   main.innerHTML = html;
 
-  main.querySelectorAll('[data-kind]').forEach(el =>
-    el.onclick = () => openToken(el.dataset.kind, el.dataset.name));
-  main.querySelectorAll('[data-draft]').forEach(el =>
-    el.onclick = () => openWrite(el.dataset.draft));
-  main.querySelectorAll('[data-more]').forEach(el =>
-    el.onclick = () => { tokensExpanded[el.dataset.more] = !tokensExpanded[el.dataset.more]; renderReflect(); });
-  bindPeriodLinks();
-  bindCardBodies();
   document.getElementById('go-write').onclick = () => openWrite(todayKey());
   const hint = document.getElementById('install-hint');
   if (hint) {
     document.getElementById('hint-export').onclick = exportMarkdown;
-    document.getElementById('hint-dismiss').onclick = () => {
-      try { localStorage.setItem(INSTALL_HINT, 'dismissed'); } catch (e) { /* dann eben nur für jetzt */ }
-      hint.remove();
-    };
+    document.getElementById('hint-dismiss').onclick = () => { setPref(INSTALL_HINT, 'dismissed'); hint.remove(); };
   }
   const form = document.getElementById('search-form');
   if (form) form.onsubmit = e => {
@@ -659,9 +656,7 @@ function isIOSBrowserTab() {
   return ios && !installed;
 }
 function showInstallHint() {
-  let dismissed = false;
-  try { dismissed = localStorage.getItem(INSTALL_HINT) === 'dismissed'; } catch (e) { /* zeigen */ }
-  return !dismissed && Object.keys(entries).length > 0 && isIOSBrowserTab();
+  return pref(INSTALL_HINT) !== 'dismissed' && Object.keys(entries).length > 0 && isIOSBrowserTab();
 }
 const INSTALL_HOW = 'Teilen (das Quadrat mit dem Pfeil) → „Zum Home-Bildschirm“';
 function installHintCard() {
@@ -681,26 +676,41 @@ function searchField(id, value) {
     `enterkeyhint="search" autocomplete="off" spellcheck="false"></form>`;
 }
 
-// Kartendatum → Monat, „… wiederlesen“ → Zeitraum („unit|from“),
-// ↩-Verweis / „fortgesetzt am …“ → Faden, „weiterschreiben“ → heute.
-function bindPeriodLinks() {
-  main.querySelectorAll('[data-thread]').forEach(el =>
-    el.onclick = () => openThread(el.dataset.thread));
-  main.querySelectorAll('[data-continue]').forEach(el =>
-    el.onclick = () => continueFrom(el.dataset.continue));
-  main.querySelectorAll('[data-month]').forEach(el =>
-    el.onclick = () => openPeriod(periodOf('month', el.dataset.month)));
-  main.querySelectorAll('[data-open-period]').forEach(el => {
-    const [unit, from] = el.dataset.openPeriod.split('|');
-    el.onclick = () => openPeriod(periodOf(unit, from));
-  });
-}
+// ── Tipps in der Ansicht: ein Handler für alles, was neu gezeichnet wird ──
+// @/# → Filter, ↩-Verweis / „fortgesetzt am …“ → Faden, „weiterschreiben“ →
+// heute, Kartendatum → Monat, „… wiederlesen“ → Zeitraum („unit|from“).
+const TAPS = {
+  kind: el => openToken(el.dataset.kind, el.dataset.name),
+  thread: el => openThread(el.dataset.thread),
+  continue: el => continueFrom(el.dataset.continue),
+  month: el => openPeriod(periodOf('month', el.dataset.month)),
+  openPeriod: el => { const [unit, from] = el.dataset.openPeriod.split('|'); openPeriod(periodOf(unit, from)); },
+  draft: el => openWrite(el.dataset.draft),
+  more: el => { tokensExpanded[el.dataset.more] = !tokensExpanded[el.dataset.more]; renderReflect(); },
+};
+const TAP_SELECTOR = '[data-kind], [data-thread], [data-continue], [data-month], [data-open-period], [data-draft], [data-more]';
+main.addEventListener('click', e => {
+  const el = e.target.closest(TAP_SELECTOR);
+  if (el) { TAPS[Object.keys(TAPS).find(k => k in el.dataset)](el); return; }
+  // Ein Tipp auf den Text einer Karte öffnet diesen Tag im Schreiben — dort
+  // lässt er sich ändern oder (leer festgehalten) entfernen. Markierter Text
+  // (Kopieren) öffnet nichts.
+  const body = e.target.closest('.card[data-day] .card-body');
+  if (!body || e.target.closest('[role="button"], button')) return;
+  if (String(window.getSelection?.() || '')) return;
+  openWrite(body.closest('.card').dataset.day);
+});
 
+// Ein @/#-Knopf; mit Zahl in der Übersicht, ohne in den Zeitraum-Karten.
+const tokClass = kind => (kind === '@' ? 'person' : 'tag');
+function tokBtn(kind, name, count) {
+  const n = count == null ? '' : `<span class="tok-count">${count}</span>`;
+  return `<button class="tok-btn ${tokClass(kind)}" data-kind="${kind}" data-name="${esc(name)}">${kind}${esc(name)}${n}</button>`;
+}
 // Menschen & Themen eines Zeitraums — als Namen, ohne Zahlen.
 function periodTokens(keys) {
   const tok = countTokens(keys.map(k => entries[k].text), mergeCase());
-  const chips = (kind, list) => list.slice(0, TOKEN_LIMIT)
-    .map(([name]) => `<button class="tok-btn ${kind === '@' ? 'person' : 'tag'}" data-kind="${kind}" data-name="${esc(name)}">${kind}${esc(name)}</button>`);
+  const chips = (kind, list) => list.slice(0, TOKEN_LIMIT).map(([name]) => tokBtn(kind, name));
   return [...chips('@', tok.people), ...chips('#', tok.tags)].join('');
 }
 
@@ -711,7 +721,7 @@ function periodCard(pp) {
     const lines = pp.keys.map(k =>
       `<li><span class="wk-day">${weekdayShort(k)}</span><span class="wk-line">${esc(plainLine(firstLine(entries[k].text)))}</span></li>`).join('');
     const chips = periodTokens(pp.keys);
-    return `<div class="card period" data-week="${pp.from}">
+    return `<div class="card period">
       <div class="card-head">
         <span class="card-label">${pp.which === 'thisWeek' ? 'Diese Woche' : 'Letzte Woche'}</span>
         <span class="card-sub">${esc(periodLabel(pp))}</span>
@@ -734,14 +744,13 @@ function periodCard(pp) {
 
 function tokenGroup(label, kind, list) {
   if (!list.length) return '';
-  const cls = kind === '@' ? 'person' : 'tag';
   const open = tokensExpanded[kind];
   const visible = open ? list : list.slice(0, TOKEN_LIMIT);
   const hidden = list.length - visible.length;
   const toggle = list.length > TOKEN_LIMIT
     ? `<button class="tok-more" data-more="${kind}">${open ? 'weniger' : `+ ${hidden} weitere`}</button>` : '';
   return `<div class="token-group"><div class="token-group-label">${label}</div><div class="token-wrap">` +
-    visible.map(([name, c]) => `<button class="tok-btn ${cls}" data-kind="${kind}" data-name="${esc(name)}">${kind}${esc(name)}<span class="tok-count">${c}</span></button>`).join('') +
+    visible.map(([name, c]) => tokBtn(kind, name, c)).join('') +
     toggle + `</div></div>`;
 }
 
@@ -754,8 +763,8 @@ function dateLink(key, text) {
 // gewünscht (Zuletzt, Jahres-Karten) — „weiterschreiben ›“. Unter jeder Karte
 // wiederholt, wirkte es gleichförmig.
 function cardFoot(key, { showContinued = true, offerWrite = false } = {}) {
-  const conts = showContinued ? (backlinks[key] || []) : [];
-  const recent = conts.slice(-2).map(shortDate).join(' und ');
+  const conts = showContinued ? (backlinks()[key] || []) : [];
+  const recent = conts.slice(-2).map(k => shortDate(k)).join(' und ');
   const cont = conts.length
     ? `<button class="card-link cont" data-thread="${esc(key)}">fortgesetzt am ${esc(recent)}${conts.length > 2 ? ' u. a.' : ''}</button>`
     : '';
@@ -795,7 +804,6 @@ function renderFilter() {
     const span = list.length > 1 ? `${shortDate(list[0].key)} – ${shortDate(list[list.length - 1].key)}` : '';
     html += `<div class="filter-head"><span class="filter-period">↩ Faden</span>` +
       `<span class="card-sub">${esc(span)}</span></div>`;
-    if (!list.length) html += `<p class="empty-text">Hier ist es still.</p>`;
   } else if (isPeriod) {
     // Blättern statt Kalender-Raster; nicht über heute hinaus. Ohne Zählung —
     // eine Woche ist kein „3 von 7“.
@@ -805,12 +813,11 @@ function renderFilter() {
       `<span class="filter-period">${esc(periodLabel(filter))}</span>` +
       `<button class="date-nav" data-shift="1" aria-label="Zeitraum danach" ${next.from > todayKey() ? 'disabled' : ''}>›</button>` +
       `</div></div>`;
-    if (!list.length) html += `<p class="empty-text">Hier ist es still.</p>`;
   } else {
-    const cls = filter.kind === '@' ? 'c-person' : 'c-tag';
-    html += `<div class="filter-head"><span class="filter-token ${cls}">${esc(filter.kind + filter.name)}</span>` +
-      `<span class="card-sub">${list.length} ${list.length === 1 ? 'Eintrag' : 'Einträge'}</span></div>`;
+    html += `<div class="filter-head"><span class="filter-token c-${tokClass(filter.kind)}">${esc(filter.kind + filter.name)}</span>` +
+      `<span class="card-sub">${plural(list.length, 'Eintrag', 'Einträge')}</span></div>`;
   }
+  if ((isThread || isPeriod) && !list.length) html += `<p class="empty-text">Hier ist es still.</p>`;
   if (!isSearch) html += filterCards(list);
   html += '</div>';
   main.className = '';
@@ -830,13 +837,6 @@ function renderFilter() {
       input.setSelectionRange(input.value.length, input.value.length);
     }
   }
-  bindFilterCards();
-}
-function bindFilterCards() {
-  main.querySelectorAll('[data-kind]').forEach(el =>
-    el.onclick = () => openToken(el.dataset.kind, el.dataset.name));
-  bindPeriodLinks();
-  bindCardBodies();
 }
 function filterCards(list, words = null) {
   const isThread = filter.kind === 'thread';
@@ -855,11 +855,9 @@ function filterCards(list, words = null) {
 // Nur die Treffer neu — das Feld bleibt, mit Fokus und Cursor.
 function renderSearchResults() {
   const words = searchWords(filter.q), list = filteredEntries();
-  document.getElementById('search-count').textContent =
-    list.length ? `${list.length} ${list.length === 1 ? 'Eintrag' : 'Einträge'}` : '';
+  document.getElementById('search-count').textContent = list.length ? plural(list.length, 'Eintrag', 'Einträge') : '';
   document.getElementById('search-results').innerHTML = !words.length ? ''
     : list.length ? filterCards(list, words) : `<p class="empty-text">Dazu steht hier nichts.</p>`;
-  bindFilterCards();
 }
 
 // ── Hilfe (?) — kurz, ruhig; oben Darstellung und Export/Import ──
@@ -878,7 +876,7 @@ const HELP = [
     'Ein leer festgehaltener Tag wird entfernt (mit „Rückgängig“).'],
   ['@', 'Menschen und Themen', '<span class="c-person">@Namen</span> und <span class="c-tag">#Themen</span> ' +
     'erkennt Tsuzuki von selbst, ganz ohne Verwaltung. Ein Tipp darauf zeigt alle Einträge dazu. ' +
-    'Ein Eintrag mit <span class="c-tag">#bleibt</span> kommt im Erinnerungsweg öfter wieder.'],
+    'Ein Eintrag mit <span class="c-tag">#bleibt</span> kommt im Erinnerungsweg öfter wieder.', () => caseSetting()],
   ['省', 'Zurückblicken', 'Hier kommt Vergangenes zurück: der letzte Eintrag, was vor einem Jahr ' +
     '(oder um diese Zeit, in derselben Mikro-Jahreszeit) war, und ein zufälliger Erinnerungsweg. Sonntags und montags die Woche, ' +
     'zu Monats- und Jahresbeginn der vergangene Monat und das Jahr. ' +
@@ -890,29 +888,23 @@ const HELP = [
 ];
 // Sicherungsstatus unter Export/Import: ob der Browser die Daten dauerhaft
 // bewahrt, und wann zuletzt exportiert wurde — ein Datum, keine Zählung, kein Mahnen.
-function exportedLabel(key) {
-  if (key === todayKey()) return 'heute';
-  if (key === addDays(todayKey(), -1)) return 'gestern';
-  const opts = { day: 'numeric', month: 'long' };
-  if (key.slice(0, 4) !== todayKey().slice(0, 4)) opts.year = 'numeric';
-  return fmtDay(key, opts);
-}
+const exportedLabel = key => relativeDay(key, k => shortDate(k, 'long'));
 // „Import vom 29. November rückgängig · 12 Tage“ — nur solange es etwas zu entfernen gibt.
 function undoImportButton() {
   const rec = lastImport();
   const n = rec ? undoableKeys(rec).length : 0;
   if (!n) return '';
-  const label = `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
-  const day = exportedLabel(todayKey(new Date(rec.at)));
-  const when = day === 'heute' || day === 'gestern' ? `von ${day}` : `vom ${day}`;
+  const label = plural(n, 'Tag', 'Tage');
+  const day = todayKey(new Date(rec.at));
+  const recent = day === todayKey() || day === addDays(todayKey(), -1);   // „von heute“, aber „vom 3. Mai“
+  const when = `${recent ? 'von' : 'vom'} ${exportedLabel(day)}`;
   return `<button class="card-link undo-import" id="undo-import" data-label="${label}">` +
     `Import ${esc(when)} rückgängig · ${label}</button>`;
 }
 function renderBackupStatus() {
   const exp = document.getElementById('export-line');
   if (!exp) return;                                         // Hilfe gerade nicht offen
-  let last = null;
-  try { last = localStorage.getItem(EXPORTED); } catch (e) { /* ohne Datum */ }
+  const last = pref(EXPORTED);
   const text = last && isValidDay(last) ? `Zuletzt exportiert: ${exportedLabel(last)}.`
     : Object.keys(entries).length ? 'Noch nicht exportiert.' : '';
   exp.textContent = text;
@@ -930,7 +922,6 @@ function renderBackupStatus() {
 // eigene Caches leeren, frisch laden. localStorage (Einträge, Entwürfe,
 // Darstellung) bleibt unberührt. Der Origin mbraeutig.github.io beherbergt auch
 // andere Apps — deshalb nur die eigene Registrierung und nur „tsuzuki-“-Caches.
-const RELOAD_LABEL = '再 Neu laden';
 async function reloadApp(btn) {
   btn.disabled = true;
   btn.textContent = 'Lädt …';
@@ -966,9 +957,19 @@ function versionLabel(v = VERSION) {
   const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d$/.exec(v);
   return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` : v;
 }
+// Umschalter aus aria-pressed-Knöpfen (Darstellung, Groß/Klein).
+function pickButtons(attr, current, options) {
+  return options.map(([val, label]) =>
+    `<button data-${attr}="${val}" aria-pressed="${current === val}">${label}</button>`).join('');
+}
+function bindPick(attr, onPick) {
+  const buttons = main.querySelectorAll(`[data-${attr}]`);
+  buttons.forEach(b => b.onclick = () => {
+    buttons.forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+    onPick(b.getAttribute(`data-${attr}`));
+  });
+}
 function renderHelp() {
-  const c = themeChoice();
-  const opt = (val, label) => `<button data-theme-pick="${val}" aria-pressed="${c === val}">${label}</button>`;
   main.className = 'fade-in';
   main.innerHTML = `<div class="stack help">
     <button class="back-btn" id="back">‹ zurück</button>
@@ -977,7 +978,7 @@ function renderHelp() {
       <h3 id="theme-label">Darstellung</h3>
       <p>Hell wie Washi-Papier oder dunkel wie Tusche. „Automatisch“ folgt der Einstellung des Geräts.</p>
       <div class="theme-pick" role="group" aria-labelledby="theme-label">
-        ${opt('auto', 'Automatisch')}${opt('light', 'Hell')}${opt('dark', 'Dunkel')}
+        ${pickButtons('theme-pick', themeChoice(), [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']])}
       </div>
     </div></div>
     <div class="help-sec"><span class="help-glyph" aria-hidden="true">出</span><div>
@@ -992,8 +993,8 @@ function renderHelp() {
         ? `<p id="install-line">Auf iPhone und iPad: ${INSTALL_HOW}. Im Browser-Tab löscht iOS die Einträge nach sieben Tagen ohne Besuch.</p>` : ''}</div>
       ${undoImportButton()}
     </div></div>
-    ${HELP.map(([g, h, p]) => `<div class="help-sec"><span class="help-glyph" aria-hidden="true">${g}</span>` +
-      `<div><h3>${h}</h3><p>${p}</p>${g === '@' ? caseSetting() : ''}</div></div>`).join('')}
+    ${HELP.map(([g, h, p, extra]) => `<div class="help-sec"><span class="help-glyph" aria-hidden="true">${g}</span>` +
+      `<div><h3>${h}</h3><p>${p}</p>${extra ? extra() : ''}</div></div>`).join('')}
     <div class="help-sec"><span class="help-glyph" aria-hidden="true">再</span><div>
       <h3>App neu laden</h3>
       <p>Falls Tsuzuki hängt oder eine neue Version nicht ankommt: lädt die App frisch aus dem Netz.
@@ -1015,17 +1016,11 @@ function renderHelp() {
     undo.textContent = `Wirklich ${undo.dataset.label} entfernen? Nochmal tippen`;
   };
   renderBackupStatus();
-  main.querySelectorAll('[data-theme-pick]').forEach(b => b.onclick = () => {
-    setTheme(b.dataset.themePick);
-    main.querySelectorAll('[data-theme-pick]').forEach(o =>
-      o.setAttribute('aria-pressed', String(o === b)));
-  });
-  main.querySelectorAll('[data-case-pick]').forEach(b => b.onclick = () => {
-    setMergeCase(b.dataset.casePick === 'merge');
+  bindPick('theme-pick', setTheme);
+  bindPick('case-pick', val => {
+    setMergeCase(val === 'merge');
     // Ein offener @/#-Filter (Hilfe von dort geöffnet) folgt der neuen Zählung.
     if (filter && (filter.kind === '@' || filter.kind === '#')) filter.name = overviewName(filter.kind, filter.name);
-    main.querySelectorAll('[data-case-pick]').forEach(o =>
-      o.setAttribute('aria-pressed', String(o === b)));
     document.getElementById('case-note').textContent = caseNote();
   });
 }
@@ -1036,12 +1031,10 @@ function caseNote() {
     : 'Groß- und Kleinschreibung zählt: @Franzi und @franzi sind zwei.';
 }
 function caseSetting() {
-  const on = mergeCase();
-  const opt = (val, label) =>
-    `<button data-case-pick="${val}" aria-pressed="${on === (val === 'merge')}">${label}</button>`;
   return `<p class="case-note" id="case-note">${caseNote()}</p>` +
     `<div class="theme-pick" role="group" aria-label="Groß- und Kleinschreibung bei @ und #">` +
-    `${opt('exact', 'Unterscheiden')}${opt('merge', 'Zusammenfassen')}</div>`;
+    pickButtons('case-pick', mergeCase() ? 'merge' : 'exact', [['exact', 'Unterscheiden'], ['merge', 'Zusammenfassen']]) +
+    `</div>`;
 }
 
 helpBtn.addEventListener('click', openHelp);

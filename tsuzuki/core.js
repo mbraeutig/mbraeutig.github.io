@@ -10,12 +10,16 @@
   // Der Tagebuch-Tag endet nicht um Mitternacht, sondern um 4 Uhr: Wer nachts
   // um eins schreibt, meint noch den Abend davor. Feste Regel, keine Einstellung.
   const DAY_START_HOUR = 4;
+  const pad2 = n => String(n).padStart(2, '0');
   // Kalendertag eines Zeitpunkts — reine Formatierung, ohne Tagesgrenze.
   // Für alle Datumsrechnungen; „heute“ liefert todayKey().
   function dateKey(d) {
-    return d.getFullYear() + '-' +
-      String(d.getMonth() + 1).padStart(2, '0') + '-' +
-      String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  }
+  // Umkehrung: JJJJ-MM-TT → Date (lokale Mitternacht).
+  function keyDate(key) {
+    const [y, m, d] = key.split('-').map(Number);
+    return new Date(y, m - 1, d);
   }
   // Der Tag, für den man jetzt schreibt: vor 4 Uhr noch der Vortag. Über die
   // lokale Stunde statt „minus 4 Stunden“, damit Sommerzeit-Wechsel nichts verschieben.
@@ -45,11 +49,9 @@
 
   // ── Zeiträume: Woche (Mo–So) · Monat · Jahr ───────────────────
   // Ein Zeitraum ist { unit: 'week'|'month'|'year', from, to } (beide inklusive).
-  const pad2 = n => String(n).padStart(2, '0');
   // Wochentag nach ISO: Mo = 1 … So = 7.
   function isoWeekday(key) {
-    const [y, m, d] = key.split('-').map(Number);
-    return new Date(y, m - 1, d).getDay() || 7;
+    return keyDate(key).getDay() || 7;
   }
   function periodOf(unit, key) {
     const [y, m] = key.split('-').map(Number);
@@ -71,7 +73,8 @@
     return periodOf('year', `${y + n}-01-01`);
   }
   function keysInPeriod(keys, p) {
-    return keys.filter(k => isValidDay(k) && k >= p.from && k <= p.to).sort();
+    // Erst der billige Bereichsvergleich, dann die Datumsprüfung.
+    return keys.filter(k => k >= p.from && k <= p.to && isValidDay(k)).sort();
   }
 
   // Zeitraum-Karten im Rückblick — nur an ihren Tagen und nur mit Einträgen:
@@ -180,20 +183,22 @@
     start: dateKey(new Date(2026, Number(md.slice(0, 2)) - 1, Number(md.slice(3)) + 5 * i)).slice(5),
     n: s * 3 + i + 1, sekki, kanji, reading, de,
   }))).sort((a, b) => a.start.localeCompare(b.start));
+  // Index des Kō, in dem ein Tag (MM-TT) liegt; vor dem ersten: das letzte des Vorjahres.
+  function kouIndex(md) {
+    let i = KOU.length - 1;
+    for (let j = 0; j < KOU.length; j++) if (KOU[j].start <= md) i = j;
+    return i;
+  }
   // Das Kō, in dem ein Tag liegt.
   function kouOf(key) {
-    const md = key.slice(5);
-    let hit = KOU[KOU.length - 1];
-    for (const k of KOU) if (k.start <= md) hit = k;
-    return hit;
+    return KOU[kouIndex(key.slice(5))];
   }
   // Die Tage des Kō, in dem key liegt, als echte Daten { from, to } (inklusive).
   // Schalttag: Kō 5 reicht dann bis zum 29.02. Ein Kō über den Jahreswechsel
   // gibt es in der Tabelle nicht (Kō 66 beginnt am 01.01.), wird aber richtig gerechnet.
   function kouRange(key) {
     const md = key.slice(5), y = Number(key.slice(0, 4));
-    let i = KOU.length - 1;
-    for (let j = 0; j < KOU.length; j++) if (KOU[j].start <= md) i = j;
+    const i = kouIndex(md);
     const startYear = KOU[i].start <= md ? y : y - 1;
     const next = KOU[(i + 1) % KOU.length];
     const nextYear = next.start > KOU[i].start ? startYear : startYear + 1;
@@ -308,8 +313,8 @@
   // weiterging (nur Rückverweise, nach unten) — getrennt gesucht, damit ein Tag,
   // der zwei Fäden fortsetzt, sie nicht verschmilzt (Job ↩ und Oma ↩ am selben
   // Tag bleiben zwei Fäden). Nur vorhandene Einträge, chronologisch.
-  function threadKeys(texts, key) {
-    const back = backlinkIndex(texts);
+  // back: ein schon gebauter backlinkIndex(texts), sonst wird er hier gebaut.
+  function threadKeys(texts, key, back = backlinkIndex(texts)) {
     const up = k => (texts[k] !== undefined ? extractTokens(texts[k]).refs : []);
     const down = k => back[k] || [];
     const seen = new Set([key]);
@@ -372,8 +377,24 @@
   // Nachsichtig statt exakt (anders als der Token-Filter): ohne Groß/Klein,
   // ohne Akzente („cafe“ findet „Café“), ß = ss. Alle Wörter müssen vorkommen,
   // in beliebiger Reihenfolge.
+  // Zeichenweise gefaltet, damit die Markierung zurück ins Original findet.
+  // ASCII direkt, alles andere einmal berechnet und gemerkt — die Suche faltet
+  // bei jedem Tastendruck alle Einträge.
+  const FOLDED = new Map();
   function foldChar(c) {
-    return c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ß/g, 'ss');
+    const code = c.charCodeAt(0);
+    if (code < 128) return code >= 65 && code <= 90 ? String.fromCharCode(code + 32) : c;
+    let f = FOLDED.get(c);
+    if (f === undefined) {
+      f = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ß/g, 'ss');
+      FOLDED.set(c, f);
+    }
+    return f;
+  }
+  function foldText(text) {
+    let s = '';
+    for (let i = 0; i < text.length; i++) s += foldChar(text[i]);
+    return s;
   }
   // Gefalteter Text plus Rückweg: map[i] = Stelle im Original — für die Markierung.
   function fold(text) {
@@ -381,17 +402,18 @@
     const map = [];
     for (let i = 0; i < text.length; i++) {
       const f = foldChar(text[i]);
-      for (let j = 0; j < f.length; j++) { s += f[j]; map.push(i); }
+      for (let j = 0; j < f.length; j++) map.push(i);
+      s += f;
     }
     map.push(text.length);
     return { s, map };
   }
   function searchWords(query) {
-    return fold(String(query || '')).s.split(/\s+/).filter(Boolean);
+    return foldText(String(query || '')).split(/\s+/).filter(Boolean);
   }
   function matchesAll(text, words) {
     if (!words.length) return false;
-    const s = fold(text).s;
+    const s = foldText(text);
     return words.every(w => s.includes(w));
   }
   // Fundstellen im Original als [von, bis), sortiert und zusammengelegt.
@@ -479,7 +501,7 @@
   }
 
   const Core = {
-    DAY_START_HOUR, dateKey, todayKey, addDays, isValidDay, dayNumber, sameDayYearsAgo, dayHash, reflectPicks,
+    DAY_START_HOUR, dateKey, keyDate, todayKey, addDays, isValidDay, dayNumber, sameDayYearsAgo, dayHash, reflectPicks,
     isoWeekday, periodOf, shiftPeriod, keysInPeriod, periodPicks, KOU, kouOf, kouRange, seasonOf,
     tokenize, extractTokens, tokenKey, entryHasToken, countTokens, searchWords, matchesAll, matchRanges,
     esc, backlinkIndex, threadKeys, appendRef,
