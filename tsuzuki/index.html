@@ -14,7 +14,7 @@
 <script>/* Farbschema vor dem ersten Zeichnen — dieselbe Regel wie applyTheme() in app.js */
 (function(){var t;try{t=localStorage.getItem('tsuzuki.theme');}catch(e){/* gesperrt: dann gilt das System */}
 try{if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}})();</script>
-<meta name="tsuzuki-version" content="20261205-220514"><!-- der Deploy stempelt die Version -->
+<meta name="tsuzuki-version" content="20261205-221437"><!-- der Deploy stempelt die Version -->
 <script>/* Frühe Fehler sammeln — für die Startmeldung am Ende, falls app.js nicht anläuft */
 window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.push(e.error&&e.error.stack||e.message||String(e));});</script>
 <style>
@@ -264,6 +264,9 @@ window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.p
   .nav-glyph{font-size:19px;font-family:var(--mincho);}
   .nav-label{font-size:11px;letter-spacing:.3px;}
   button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--ai);outline-offset:2px;}
+  /* Anfang einer Ansicht (app.js: LANDING) — dort landet der Fokus nach einem Wechsel;
+     kein Bedienelement, darum ohne Rahmen */
+  [data-landing]:focus{outline:none;}
 
   .toast{position:fixed;bottom:calc(90px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
     background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:3px;font-size:13px;opacity:0;

@@ -560,26 +560,56 @@ function setTheme(choice) {
 applyTheme();
 if (darkQuery.addEventListener) darkQuery.addEventListener('change', applyTheme);
 
-let toastTimer;
-function hideToast() { toastEl.classList.remove('show', 'has-action'); }
+// Hinweise mit Knopf („Rückgängig“, „Details“) bleiben 10 s — und solange der
+// Zeiger oder der Fokus darauf liegt, danach noch 3 s. So reicht die Zeit auch
+// per Tastatur oder Screenreader (WCAG 2.2.1). Hinweise ohne Knopf gehen wie bisher.
+const ACTION_MS = 10000, RELEASE_MS = 3000;
+let toastTimer, toastHover = false;
+function hideToast() { toastEl.classList.remove('show', 'has-action'); toastHover = false; }
+const toastHeld = () => toastHover || toastEl.contains(document.activeElement);
 function toast(msg, actionLabel, action) {
   toastEl.textContent = msg;
   if (actionLabel) {
     const b = document.createElement('button');
     b.className = 'toast-action';
     b.textContent = actionLabel;
-    b.onclick = () => { clearTimeout(toastTimer); hideToast(); action(); };
+    b.onclick = () => {
+      const fromKeyboard = toastEl.contains(document.activeElement);
+      clearTimeout(toastTimer); hideToast(); action();
+      // Der Knopf ist jetzt unsichtbar (oder schon ersetzt, „Wiederhergestellt“) —
+      // der Fokus gehört zurück in die Ansicht, nicht an den Seitenanfang.
+      const a = document.activeElement;
+      if (fromKeyboard && (!a || a === document.body || toastEl.contains(a))) focusView();
+    };
     toastEl.appendChild(b);
   }
   toastEl.classList.toggle('has-action', !!actionLabel);
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
+  if (actionLabel && toastHeld()) return;
   // Längere Meldungen (z. B. Import-Bilanz) bleiben etwas länger stehen.
-  toastTimer = setTimeout(hideToast, actionLabel ? 5000 : Math.max(1600, msg.length * 70));
+  toastTimer = setTimeout(hideToast, actionLabel ? ACTION_MS : Math.max(1600, msg.length * 70));
 }
+function holdToast() { if (toastEl.classList.contains('has-action')) clearTimeout(toastTimer); }
+function releaseToast() {
+  if (!toastEl.classList.contains('has-action') || toastHeld()) return;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, RELEASE_MS);
+}
+toastEl.addEventListener('pointerenter', () => { toastHover = true; holdToast(); });
+toastEl.addEventListener('pointerleave', () => { toastHover = false; releaseToast(); });
+toastEl.addEventListener('focusin', holdToast);
+// Erst wenn der Fokus angekommen ist, steht fest, ob er den Hinweis verlassen hat.
+toastEl.addEventListener('focusout', () => setTimeout(releaseToast, 0));
 
 let renderedDay = todayKey();   // für welchen Tag die Ansicht zuletzt gebaut wurde
 function render() {
+  // Fokus vor dem Neuzeichnen merken — innerHTML nimmt ihn sonst mit (siehe settleFocus).
+  // Felder (Textfeld, Suche) zählen nicht: Sie fokussiert nur das Zeichnen selbst —
+  // nach dem Festhalten soll am Handy die Tastatur zu bleiben.
+  const active = document.activeElement;
+  const hadFocus = !!active && (main.contains(active) || nav.contains(active)) && !active.matches('textarea, input');
+  const prevKey = shownKey;
   // Bricht eine Ansicht ab, kommt statt einer halben Seite die ruhige
   // Fehlermeldung; die Leiste bleibt bedienbar.
   try {
@@ -596,6 +626,32 @@ function render() {
     showFailure(e);
   }
   try { renderNav(); } catch (e) { console.error('[tsuzuki]', e); }
+  shownKey = viewKey();
+  settleFocus(hadFocus ? active.id : '', hadFocus || (prevKey !== undefined && prevKey !== shownKey));
+}
+
+// ── Fokus beim Neuzeichnen ────────────────────────────────────
+// innerHTML ersetzt main und die Leiste; ein Fokus darin ginge verloren, und
+// wer mit Tastatur oder Screenreader unterwegs ist, stünde wieder am
+// Seitenanfang. Darum: Hat das Zeichnen selbst fokussiert (Textfeld, Suchfeld)
+// oder liegt der Fokus außerhalb (Kopfzeile), bleibt er. Gibt es den Knopf von
+// vorher (per id) wieder, kommt er dorthin zurück — Festhalten, Blättern,
+// „+ N weitere“, Leiste. Sonst, nach einem Ansichtswechsel, an den Anfang der
+// neuen Ansicht ([data-landing], tabindex=-1). preventScroll: am Bildschirm
+// ändert sich nichts; beim Start setzt die App keinen Fokus.
+const LANDING = 'data-landing tabindex="-1"';   // Anfang einer Ansicht — fokussierbar, nicht per Tab
+let shownKey;   // welche Ansicht zuletzt gezeichnet wurde; undefined = noch keine
+const viewKey = () => (view === 'filter' ? filter : view === 'write' ? `write ${activeDate}` : view);
+function settleFocus(keepId, land) {
+  try {
+    const a = document.activeElement;
+    if (a && a !== document.body && a.isConnected) return;
+    const el = (keepId && document.getElementById(keepId)) || (land && main.querySelector('[data-landing]'));
+    if (el) el.focus({ preventScroll: true });
+  } catch (e) { /* Fokus ist Komfort — nie ein Grund für eine Fehlermeldung */ }
+}
+function focusView() {
+  main.querySelector('[data-landing]')?.focus({ preventScroll: true });
 }
 function renderHeadMeta() {
   const n = Object.keys(entries).length;
@@ -678,7 +734,7 @@ function renderWrite() {
   main.innerHTML = `
     <div class="date-line">
       <button class="date-nav" id="day-prev" aria-label="Tag davor">‹</button>
-      <span>${relativeDay(activeDate)}</span>
+      <span ${LANDING}>${esc(relativeDay(activeDate))}</span>
       <button class="date-nav" id="day-next" aria-label="Tag danach" ${isToday ? 'disabled' : ''}>›</button>
     </div>
     ${kouLine(activeDate)}
@@ -724,7 +780,7 @@ function renderReflect() {
 
   let html = '<div class="stack fade-in">';
   // Tagesstabil statt zufällig je Render — sonst wechselt der Satz beim Aufklappen.
-  html += `<div><div class="reflect-greeting">${REFLECT_GREETINGS[dayHash(tk) % REFLECT_GREETINGS.length]}</div>` +
+  html += `<div><div class="reflect-greeting" ${LANDING}>${REFLECT_GREETINGS[dayHash(tk) % REFLECT_GREETINGS.length]}</div>` +
     `${kouLine(tk)}</div>`;
 
   // Einmalig oben, obwohl sonst nichts die Erinnerungen verdrängt: Hier geht es
@@ -822,7 +878,7 @@ const TAPS = {
   openPeriod: el => { const [unit, from] = el.dataset.openPeriod.split('|'); openPeriod(periodOf(unit, from)); },
   draft: el => openWrite(el.dataset.draft, null, true),
   edit: el => openWrite(el.dataset.edit, null, true),
-  more: el => { tokensExpanded[el.dataset.more] = !tokensExpanded[el.dataset.more]; renderReflect(); },
+  more: el => { tokensExpanded[el.dataset.more] = !tokensExpanded[el.dataset.more]; renderQuiet(); },
 };
 const TAP_SELECTOR = '[data-kind], [data-thread], [data-continue], [data-month], [data-open-period], [data-draft], [data-edit], [data-more]';
 main.addEventListener('click', e => {
@@ -884,7 +940,7 @@ function tokenGroup(label, kind, list) {
   const visible = open ? list : list.slice(0, TOKEN_LIMIT);
   const hidden = list.length - visible.length;
   const toggle = list.length > TOKEN_LIMIT
-    ? `<button class="tok-more" data-more="${kind}">${open ? 'weniger' : `+ ${hidden} weitere`}</button>` : '';
+    ? `<button class="tok-more" id="more-${kind === '@' ? 'people' : 'tags'}" data-more="${kind}">${open ? 'weniger' : `+ ${hidden} weitere`}</button>` : '';
   return `<div class="token-group"><div class="token-group-label">${label}</div><div class="token-wrap">` +
     visible.map(([name, c]) => tokBtn(kind, name, c)).join('') +
     toggle + `</div></div>`;
@@ -940,24 +996,24 @@ function renderFilter() {
   html += `<button class="back-btn" id="back">‹ zurück</button>`;
   if (isSearch) {
     // Das Feld bleibt oben stehen; Tippen verfeinert die Treffer darunter.
-    html += `<div class="filter-head search-head">${searchField('search-input', filter.q)}` +
+    html += `<div ${LANDING} class="filter-head search-head">${searchField('search-input', filter.q)}` +
       `<span class="card-sub" id="search-count"></span></div><div class="stack" id="search-results"></div>`;
   } else if (isThread) {
     // Ein Faden: wie ein Gespräch mit dem eigenen früheren Ich.
     const span = list.length > 1 ? `${shortDate(list[0].key)} – ${shortDate(list[list.length - 1].key)}` : '';
-    html += `<div class="filter-head"><span class="filter-period">↩ Faden</span>` +
+    html += `<div ${LANDING} class="filter-head"><span class="filter-period">↩ Faden</span>` +
       `<span class="card-sub">${esc(span)}</span></div>`;
   } else if (isPeriod) {
     // Blättern statt Kalender-Raster; nicht über heute hinaus. Ohne Zählung —
     // eine Woche ist kein „3 von 7“.
     const next = shiftPeriod(filter, 1);
-    html += `<div class="filter-head"><div class="period-nav">` +
-      `<button class="date-nav" data-shift="-1" aria-label="Zeitraum davor">‹</button>` +
+    html += `<div ${LANDING} class="filter-head"><div class="period-nav">` +
+      `<button class="date-nav" id="period-prev" data-shift="-1" aria-label="Zeitraum davor">‹</button>` +
       `<span class="filter-period">${esc(periodLabel(filter))}</span>` +
-      `<button class="date-nav" data-shift="1" aria-label="Zeitraum danach" ${next.from > todayKey() ? 'disabled' : ''}>›</button>` +
+      `<button class="date-nav" id="period-next" data-shift="1" aria-label="Zeitraum danach" ${next.from > todayKey() ? 'disabled' : ''}>›</button>` +
       `</div></div>`;
   } else {
-    html += `<div class="filter-head"><span class="filter-token c-${tokClass(filter.kind)}">${esc(filter.kind + filter.name)}</span>` +
+    html += `<div ${LANDING} class="filter-head"><span class="filter-token c-${tokClass(filter.kind)}">${esc(filter.kind + filter.name)}</span>` +
       `<span class="card-sub">${plural(list.length, 'Eintrag', 'Einträge')}</span></div>`;
   }
   if ((isThread || isPeriod) && !list.length) html += `<p class="empty-text">Hier ist es still.</p>`;
@@ -1117,7 +1173,7 @@ function renderHelp() {
   main.className = 'fade-in';
   main.innerHTML = `<div class="stack help">
     <button class="back-btn" id="back">‹ zurück</button>
-    <h2>Hilfe</h2>
+    <h2 ${LANDING}>Hilfe</h2>
     <div class="help-sec"><span class="help-glyph" aria-hidden="true">墨</span><div>
       <h3 id="theme-label">Darstellung</h3>
       <p>Hell wie Washi-Papier oder dunkel wie Tusche. „Automatisch“ folgt der Einstellung des Geräts.</p>
