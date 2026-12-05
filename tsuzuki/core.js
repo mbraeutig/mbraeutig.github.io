@@ -343,6 +343,8 @@
   // ↩ JJJJ-MM-TT — Verweis auf einen früheren Tag („Weiterschreiben“, 続き).
   // Leerzeichen nach dem Pfeil optional; nur gültige Tage zählen. ️: die
   // Emoji-Tastatur (iOS) hängt an ↩ oft ein unsichtbares Variations-Zeichen an.
+  // Der Lookbehind (?<!…) setzt die Mindestversion für Safari und damit für
+  // jedes iPhone: 16.4 (KONZEPT 6.1, README „Welche Geräte“).
   const TOKEN_RE = new RegExp(
     '(↩)\\uFE0F?[ \\t]?(\\d{4}-\\d{2}-\\d{2})(?!\\d)' + '|' +
     '(?<![\\p{L}\\p{M}\\p{N}_\\/&])([@#])([\\p{L}\\p{M}\\p{N}_]+(?:-[\\p{L}\\p{M}\\p{N}_]+)*)', 'gu');
