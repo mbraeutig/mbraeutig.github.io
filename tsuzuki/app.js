@@ -35,8 +35,11 @@ const TOKEN_LIMIT = 8;      // Menschen/Themen im Rückblick: so viele, dann „
 
 // ── State ─────────────────────────────────────────────────────
 const prefs = new Map();    // in dieser Sitzung gesetzte Einstellungen (siehe pref)
-let entries = loadEntries();
-let drafts = loadDrafts();  // { 'JJJJ-MM-TT': text } — nur Tage, deren Text vom Eintrag abweicht
+// Zuletzt gelesener bzw. geschriebener Speicherstand — daran erkennt sync(), ob
+// ein anderes Fenster inzwischen geschrieben hat (siehe „Mehrere Fenster“).
+let entriesRaw = readRaw(STORE), draftsRaw = readRaw(DRAFTS);
+let entries = loadEntries(entriesRaw);
+let drafts = loadDrafts(draftsRaw);  // { 'JJJJ-MM-TT': text } — nur Tage, deren Text vom Eintrag abweicht
 // Reflect-First: Start auf Rückblick, außer es gibt noch nichts.
 let view = Object.keys(entries).length === 0 ? 'write' : 'reflect';
 let filter = null;          // {kind:'@'|'#', name}
@@ -58,44 +61,78 @@ function setPref(key, value) {
   try { if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value); }
   catch (e) { /* gilt dann nur für diese Sitzung */ }
 }
-function load(key) {
+function readRaw(key) {
+  try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+function parseObject(raw) {
   try {
-    const v = JSON.parse(pref(key));
+    const v = JSON.parse(raw);
     return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   } catch (e) { return {}; }
 }
+function load(key) { return parseObject(pref(key)); }
 // Robust gegen beschädigte/fremde Daten: ein Eintrag ohne Text würde sonst
 // jede Ansicht zum Absturz bringen. Reiner Text wird repariert, Unbrauchbares
 // übersprungen (es enthält ohnehin keinen Text).
-function loadEntries() {
+function loadEntries(raw) {
   const out = {};
-  for (const [k, v] of Object.entries(load(STORE))) {
+  for (const [k, v] of Object.entries(parseObject(raw))) {
     if (typeof v === 'string') out[k] = { text: v, edited: 0 };
     else if (v && typeof v.text === 'string') out[k] = v;
   }
   return out;
 }
-function loadDrafts() {
+function loadDrafts(raw) {
   const out = {};
-  for (const [k, v] of Object.entries(load(DRAFTS))) if (typeof v === 'string') out[k] = v;
+  for (const [k, v] of Object.entries(parseObject(raw))) if (typeof v === 'string') out[k] = v;
   return out;
+}
+// ── Mehrere Fenster ───────────────────────────────────────────
+// Zwei Tabs — oder auf Android die installierte App und ein Chrome-Tab — teilen
+// denselben Speicher. save() schreibt alle Einträge auf einmal; ohne frisches
+// Lesen überschriebe ein länger offenes Fenster, was ein anderes inzwischen
+// festgehalten hat. Darum liest jede Änderung erst den aktuellen Stand (sync),
+// und das storage-Ereignis frischt die Anzeige auf (unten bei onResume).
+// true = es gab etwas Neues.
+function syncEntries() {
+  const raw = readRaw(STORE);
+  if (raw === entriesRaw) return false;
+  entriesRaw = raw;
+  entries = loadEntries(raw);
+  revision++;
+  return true;
+}
+function syncDrafts() {
+  const raw = readRaw(DRAFTS);
+  if (raw === draftsRaw) return false;
+  draftsRaw = raw;
+  drafts = loadDrafts(raw);
+  return true;
+}
+function sync() {
+  const e = syncEntries(), d = syncDrafts();
+  return e || d;
 }
 // true = gespeichert. Bei false hat der Aufrufer den alten Stand wiederherzustellen.
 // Jede Änderung an entries läuft hierüber — darum verwirft save() das Abgeleitete.
+// Vorher syncEntries() aufrufen, damit nichts aus einem anderen Fenster verloren geht.
 let revision = 0;
 function save() {
   revision++;
-  try { localStorage.setItem(STORE, JSON.stringify(entries)); return true; }
+  const raw = JSON.stringify(entries);
+  try { localStorage.setItem(STORE, raw); entriesRaw = raw; return true; }
   catch (e) { toast('Speichern fehlgeschlagen — Speicher voll? Nichts wurde verändert.'); return false; }
 }
 function saveDrafts() {
-  try { localStorage.setItem(DRAFTS, JSON.stringify(drafts)); }
+  const raw = JSON.stringify(drafts);
+  try { localStorage.setItem(DRAFTS, raw); draftsRaw = raw; }
   catch (e) { /* Entwurf bleibt im Speicher — beim Festhalten kommt die eigentliche Meldung */ }
 }
 function currentText(day) {
   return drafts[day] ?? entries[day]?.text ?? '';
 }
 function setDraft(day, text) {
+  syncDrafts();   // Entwürfe anderer Tage aus einem anderen Fenster nicht überschreiben
   // Entspricht der Text dem festgehaltenen Eintrag, ist es kein Entwurf mehr.
   if (text.trim() === (entries[day]?.text ?? '')) delete drafts[day];
   else drafts[day] = text;
@@ -248,6 +285,11 @@ function filteredKeys() {
 // ── Actions ───────────────────────────────────────────────────
 function holdFast() {
   const day = activeDate;
+  // Erst den aktuellen Stand lesen (ein anderes Fenster kann geschrieben haben),
+  // dann zählt, was hier im Textfeld steht — es wird dabei wieder Entwurf.
+  syncEntries();
+  const ta = document.getElementById('ta');
+  if (ta) setDraft(day, ta.value);
   const text = currentText(day).trim();
   const prev = entries[day];
   if (!text && !prev) { toast('Noch leer — nichts festzuhalten'); return; }
@@ -268,7 +310,8 @@ function holdFast() {
     toast('Festgehalten');
   } else {
     toast('Eintrag entfernt', 'Rückgängig', () => {
-      // In den 5 s neu Festgehaltenes nicht überschreiben.
+      // In den 5 s neu Festgehaltenes nicht überschreiben — auch nicht aus einem anderen Fenster.
+      syncEntries();
       if (entries[day]) { toast('Inzwischen neu festgehalten — nichts geändert'); return; }
       entries[day] = prev;
       if (!save()) { delete entries[day]; return; }
@@ -297,6 +340,7 @@ function openWrite(day, greet) {
 // „weiterschreiben“: heute öffnen, Verweis-Zeile ans Ende, Cursor dahinter.
 // Der Text wird sofort Entwurf — geht also auch ohne Festhalten nicht verloren.
 function continueFrom(key) {
+  sync();
   const tk = todayKey();
   setDraft(tk, appendRef(currentText(tk), key));
   openWrite(tk, CONTINUE_GREETING);
@@ -349,6 +393,7 @@ function markExported() {
 function importMarkdown(md) {
   const { entries: found, invalid, duplicate } = parseMarkdown(md);
   if (!found.length) { toast('Keine Einträge in der Datei gefunden'); return; }
+  syncEntries();                  // „nie überschreiben“ gilt auch für Tage aus einem anderen Fenster
   const addedKeys = [];
   const at = Date.now();          // ein Zeitpunkt für alle — daran erkennt „rückgängig“ Unverändertes
   let existing = 0, differing = 0;
@@ -394,6 +439,7 @@ function undoableKeys(rec) {
 function undoImport() {
   const rec = lastImport();
   if (!rec) return;
+  syncEntries();
   const keys = undoableKeys(rec);
   const kept = rec.keys.filter(k => entries[k] && !keys.includes(k)).length;
   const removed = {};
@@ -463,9 +509,9 @@ function render() {
   // Bricht eine Ansicht ab, kommt statt einer halben Seite die ruhige
   // Fehlermeldung; die Leiste bleibt bedienbar.
   try {
+    sync();                     // jede Ansicht zeigt den aktuellen Stand, auch aus anderen Fenstern
     renderedDay = todayKey();
-    const n = Object.keys(entries).length;
-    headMeta.textContent = n ? plural(n, 'Eintrag', 'Einträge') : '—';
+    renderHeadMeta();
     if (view === 'write') renderWrite();
     else if (view === 'reflect') renderReflect();
     else if (view === 'filter') renderFilter();
@@ -477,6 +523,24 @@ function render() {
   }
   try { renderNav(); } catch (e) { console.error('[tsuzuki]', e); }
 }
+function renderHeadMeta() {
+  const n = Object.keys(entries).length;
+  headMeta.textContent = n ? plural(n, 'Eintrag', 'Einträge') : '—';
+}
+// Ein anderes Fenster hat geschrieben: neu lesen und auffrischen. Beim Schreiben,
+// in der Suche und in der Hilfe nicht neu aufbauen (Cursor, Tastatur, Fokus) —
+// dort nur die Eintragszahl und der Zähler unter dem Textfeld.
+function refreshFromStorage() {
+  if (!sync()) return;
+  const typing = view === 'write' || view === 'help' || (view === 'filter' && filter.kind === 'search');
+  if (!typing) { renderQuiet(); return; }
+  renderHeadMeta();
+  const ta = view === 'write' && document.getElementById('ta');
+  if (ta) updateWriteMeta(ta.value);
+}
+window.addEventListener('storage', e => {
+  if (e.key === null || e.key === STORE || e.key === DRAFTS) refreshFromStorage();   // null: clear()
+});
 
 // ── Wenn etwas schiefgeht (継) ────────────────────────────────
 // Kein weißer Bildschirm, kein Rot: ein ruhiger Satz, dass die Einträge
@@ -1115,7 +1179,9 @@ main.addEventListener('keydown', e => {
 function onResume() {
   if (document.visibilityState === 'hidden') return;
   const prevDay = renderedDay;
-  if (todayKey() === prevDay) return;
+  // Derselbe Tag: nur auffrischen, falls ein anderes Fenster inzwischen geschrieben
+  // hat — im Hintergrund kann das storage-Ereignis ausbleiben.
+  if (todayKey() === prevDay) { refreshFromStorage(); return; }
   if (view === 'write' && activeDate === prevDay) {
     const hadDraft = prevDay in drafts;     // bleibt gespeichert → „Offene Entwürfe“
     openWrite(todayKey());
