@@ -821,9 +821,10 @@ const TAPS = {
   month: el => openPeriod(periodOf('month', el.dataset.month)),
   openPeriod: el => { const [unit, from] = el.dataset.openPeriod.split('|'); openPeriod(periodOf(unit, from)); },
   draft: el => openWrite(el.dataset.draft, null, true),
+  edit: el => openWrite(el.dataset.edit, null, true),
   more: el => { tokensExpanded[el.dataset.more] = !tokensExpanded[el.dataset.more]; renderReflect(); },
 };
-const TAP_SELECTOR = '[data-kind], [data-thread], [data-continue], [data-month], [data-open-period], [data-draft], [data-more]';
+const TAP_SELECTOR = '[data-kind], [data-thread], [data-continue], [data-month], [data-open-period], [data-draft], [data-edit], [data-more]';
 main.addEventListener('click', e => {
   const el = e.target.closest(TAP_SELECTOR);
   if (el) { TAPS[Object.keys(TAPS).find(k => k in el.dataset)](el); return; }
@@ -889,6 +890,13 @@ function tokenGroup(label, kind, list) {
     toggle + `</div></div>`;
 }
 
+// Der Tipp auf den Kartentext für Tastatur und Screenreader: ein eigener Knopf,
+// unsichtbar, bis er Fokus hat (.card-edit in index.html) — am Handy ändert
+// sich nichts. Der Text darin steht vorn im Namen (WCAG 2.5.3).
+function editButton(key) {
+  return `<button class="card-edit" data-edit="${esc(key)}" aria-label="Tag öffnen – ${esc(humanDate(key))}">Tag öffnen ›</button>`;
+}
+
 // Das Datum einer Karte öffnet ihren Monat (Zeitraum-Liste).
 function dateLink(key, text) {
   return `<button class="card-sub card-date" data-month="${esc(key)}" aria-label="${esc(monthName(key))} wiederlesen">${esc(text)}</button>`;
@@ -919,7 +927,7 @@ function card(label, key, sub, accent, offerWrite) {
       <span class="card-label${accent ? ' accent' : ''}">${label}</span>
       <span class="card-head-end">${kou}${dateLink(key, sub)}</span>
     </div>
-    <p class="card-body">${richText(entries[key].text)}</p>
+    <p class="card-body">${richText(entries[key].text)}</p>${editButton(key)}
     ${cardFoot(key, { offerWrite })}
   </div>`;
 }
@@ -985,7 +993,7 @@ function filterCards(list, words = null) {
     // Gespräch, und der neue Eintrag verweist auf den letzten Stand (Kette statt Stern).
     const opts = { showContinued: !isThread, offerWrite: isThread && i === list.length - 1 };
     return `<div class="card" data-day="${esc(e.key)}"><div class="card-head">${date}</div>` +
-      `<p class="card-body">${richText(e.text, words)}</p>${cardFoot(e.key, opts)}</div>`;
+      `<p class="card-body">${richText(e.text, words)}</p>${editButton(e.key)}${cardFoot(e.key, opts)}</div>`;
   }).join('');
 }
 // Nur die Treffer neu — das Feld bleibt, mit Fokus und Cursor.
@@ -1175,11 +1183,13 @@ function caseSetting() {
 
 helpBtn.addEventListener('click', openHelp);
 
+// Screenreader hören, wo man ist; die Hilfe gehört zu keinem der beiden.
+const current = on => (on ? ' aria-current="page"' : '');
 function renderNav() {
   const w = view === 'write', r = view === 'reflect' || view === 'filter';
   nav.innerHTML = `
-    <button class="nav-btn ${w ? 'active' : ''}" id="nav-write"><span class="nav-glyph">筆</span><span class="nav-label">Schreiben</span></button>
-    <button class="nav-btn ${r ? 'active' : ''}" id="nav-reflect"><span class="nav-glyph">省</span><span class="nav-label">Zurückblicken</span></button>
+    <button class="nav-btn ${w ? 'active' : ''}" id="nav-write"${current(w)}><span class="nav-glyph" aria-hidden="true">筆</span><span class="nav-label">Schreiben</span></button>
+    <button class="nav-btn ${r ? 'active' : ''}" id="nav-reflect"${current(r)}><span class="nav-glyph" aria-hidden="true">省</span><span class="nav-label">Zurückblicken</span></button>
   `;
   document.getElementById('nav-write').onclick = openWriteTab;
   document.getElementById('nav-reflect').onclick = openReflectTab;

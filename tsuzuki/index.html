@@ -14,7 +14,7 @@
 <script>/* Farbschema vor dem ersten Zeichnen — dieselbe Regel wie applyTheme() in app.js */
 (function(){var t;try{t=localStorage.getItem('tsuzuki.theme');}catch(e){/* gesperrt: dann gilt das System */}
 try{if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}})();</script>
-<meta name="tsuzuki-version" content="20261205-215748"><!-- der Deploy stempelt die Version -->
+<meta name="tsuzuki-version" content="20261205-220514"><!-- der Deploy stempelt die Version -->
 <script>/* Frühe Fehler sammeln — für die Startmeldung am Ende, falls app.js nicht anläuft */
 window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.push(e.error&&e.error.stack||e.message||String(e));});</script>
 <style>
@@ -188,6 +188,12 @@ window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.p
   .card-link{background:none;border:none;padding:0;min-height:44px;margin:-10px 0 -14px;cursor:pointer;
     font-family:var(--serif);font-style:italic;font-size:13.5px;color:var(--ai-soft);text-align:left;}
   .write-on{margin-left:auto;white-space:nowrap;}
+  /* „Tag öffnen“ — der Tipp auf den Kartentext für Tastatur und Screenreader:
+     ohne Fokus unsichtbar (aber vorhanden), mit Fokus ein leiser Link wie die anderen */
+  .card-edit{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+    background:none;border:none;padding:0;margin:0;cursor:pointer;
+    font-family:var(--serif);font-style:italic;font-size:13.5px;color:var(--ai-soft);}
+  .card-edit:focus-visible{position:static;width:auto;height:auto;overflow:visible;clip-path:none;min-height:44px;margin:0 0 -14px;}
   /* Kartendatum als Link zum Monat — sieht aus wie Text, größere Tippfläche */
   .card-date{background:none;border:none;cursor:pointer;padding:8px 0;margin:-8px 0;}
   /* Zeitraum-Karten (Woche/Monat/Jahr) und Zeitraum-Liste */
