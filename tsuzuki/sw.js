@@ -1,7 +1,7 @@
 // Tsuzuki Service Worker — Offline-First, schlicht.
 // CACHE wird beim Deploy neu gestempelt (Version). Ohne neuen Namen
 // bekämen installierte Apps nie neuen Code (Cache-First).
-const CACHE = 'tsuzuki-20261201-150954';
+const CACHE = 'tsuzuki-20261205-204639';
 const ASSETS = [
   'index.html', 'core.js', 'app.js', 'manifest.webmanifest',
   'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png'

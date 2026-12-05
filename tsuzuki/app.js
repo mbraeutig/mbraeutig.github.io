@@ -19,11 +19,8 @@ const EXPORTED = 'tsuzuki.exported';  // Tag des letzten Exports (JJJJ-MM-TT) �
 const LAST_IMPORT = 'tsuzuki.lastImport';  // { at, keys } — was der letzte Import hinzugefügt hat
 const INSTALL_HINT = 'tsuzuki.installHint'; // 'dismissed', sobald der iPhone-Hinweis weggetippt ist
 
-const GREETINGS = [
-  'Was trägst du heute?', 'Ein Gedanke genügt.', 'Wie war dieser Tag wirklich?',
-  'Halte fest, was bleibt.', 'Nichts muss perfekt sein.', 'Erzähl es deinem späteren Ich.',
-];
-// Sonntags ersetzt er den wechselnden Satz — der Sonntagseintrag ist der Wochenrückblick.
+// Der Impuls-Satz kommt aus der Mikro-Jahreszeit (kouOf(day).impulse, core.js).
+// Sonntags ersetzt er den Kō-Satz — der Sonntagseintrag ist der Wochenrückblick.
 const SUNDAY_GREETING = 'Was bleibt von dieser Woche?';
 // Beim Weiterschreiben an einem alten Eintrag — 続き heißt „Fortsetzung“.
 const CONTINUE_GREETING = 'Wie ging es weiter?';
@@ -44,7 +41,8 @@ let drafts = loadDrafts();  // { 'JJJJ-MM-TT': text } — nur Tage, deren Text v
 let view = Object.keys(entries).length === 0 ? 'write' : 'reflect';
 let filter = null;          // {kind:'@'|'#', name}
 let activeDate = todayKey();// welcher Tag im Schreiben gerade offen ist
-let greeting = '';          // Impuls-Satz — wird nur beim Öffnen eines Tages gewählt
+let greeting = '';          // Impuls-Satz — beim Öffnen eines Tages festgelegt; bleibt beim
+                            // Tippen stehen, onResume setzt ihn am neuen Tag neu
 let tokensExpanded = { '@': false, '#': false }; // „+ N weitere“ aufgeklappt?
 
 // ── Persistence ───────────────────────────────────────────────
@@ -288,7 +286,7 @@ let focusOnRender = true;
 function renderQuiet() { focusOnRender = false; try { render(); } finally { focusOnRender = true; } }
 function writeGreeting(day) {
   if (day !== todayKey()) return 'Ein Tag, den du nachträgst.';
-  return isoWeekday(day) === 7 ? SUNDAY_GREETING : pick(GREETINGS);
+  return isoWeekday(day) === 7 ? SUNDAY_GREETING : kouOf(day).impulse;
 }
 function openWrite(day, greet) {
   activeDate = day;
@@ -316,7 +314,6 @@ function overviewName(kind, name) {
 }
 function openPeriod(p) { openFilter({ kind: 'period', unit: p.unit, from: p.from, to: p.to }); }
 function openSearch(q) { openFilter({ kind: 'search', q }); }
-function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
 // ── Export / Import ───────────────────────────────────────────
 async function exportMarkdown() {
