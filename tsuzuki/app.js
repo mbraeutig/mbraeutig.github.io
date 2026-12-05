@@ -331,7 +331,10 @@ function writeGreeting(day) {
   if (day !== todayKey()) return 'Ein Tag, den du nachträgst.';
   return isoWeekday(day) === 7 ? SUNDAY_GREETING : kouOf(day).impulse;
 }
-function openWrite(day, greet) {
+// step: aus der jetzigen Ansicht heraus — „zurück“ führt wieder hierher.
+// Ohne step (Tage blättern, neuer Tag) bleibt der Weg zurück, wie er ist.
+function openWrite(day, greet, step = false) {
+  if (step) pushStep();
   activeDate = day;
   greeting = greet || writeGreeting(day);
   view = 'write';
@@ -343,9 +346,80 @@ function continueFrom(key) {
   sync();
   const tk = todayKey();
   setDraft(tk, appendRef(currentText(tk), key));
-  openWrite(tk, CONTINUE_GREETING);
+  openWrite(tk, CONTINUE_GREETING, true);
 }
-function openFilter(f) { filter = f; view = 'filter'; render(); }
+
+// ── Zurück: Android-Taste, Zurück-Geste, „‹ zurück“ ───────────
+// Geht man aus einer Ansicht in eine andere hinein, kommt die alte auf den Weg
+// zurück (trail) — und je ein eigener Eintrag in den Browser-Verlauf, mit der
+// Tiefe im state. So führt die System-Zurück-Taste Schritt für Schritt zurück,
+// statt die App zu verlassen; erst im Rückblick ganz vorn verlässt sie sie.
+// Blättern (Tage, Zeiträume) ist kein Schritt. Die Leiste fängt von vorn an.
+const trail = [];
+const reflectStart = () => ({ view: 'reflect', filter: null, activeDate, greeting });
+function snapshot() { return { view, filter, activeDate, greeting }; }
+function restore(s) { ({ view, filter, activeDate, greeting } = s); }
+// Der Verlauf folgt dem Weg: so viele eigene Einträge, wie der Weg Schritte hat.
+// Zurück geht er asynchron und immer nur eine Bewegung auf einmal (mehrere
+// history.back() kurz hinter­einander führt nicht jeder Browser alle aus);
+// popstate gleicht danach erneut ab. Beim Neuladen mitten in einer Ansicht
+// gehören die alten Einträge zu keinem Weg mehr — auch sie räumt reconcile().
+let historyDepth = Number(history.state?.tsuzuki) || 0;
+let settling = false;
+function reconcile() {
+  try {
+    if (settling) return;
+    if (historyDepth > trail.length) { settling = true; history.go(trail.length - historyDepth); return; }
+    while (historyDepth < trail.length) history.pushState({ tsuzuki: ++historyDepth }, '');
+  } catch (e) { settling = false; historyDepth = trail.length; /* ohne Verlauf hilft „‹ zurück“ */ }
+}
+function pushStep(s = snapshot()) { trail.push(s); reconcile(); }
+// Den Weg auf n Schritte kürzen (Leiste); der Verlauf folgt.
+function trimTrail(n) {
+  if (trail.length <= n) return;
+  trail.length = n;
+  reconcile();
+}
+// „‹ zurück“ und der zweite Tipp auf „?“ — sofort, ohne auf den Verlauf zu warten.
+function goBack() {
+  const prev = trail.pop();
+  restore(prev || reflectStart());
+  renderQuiet();                              // zurück öffnet keine Tastatur
+  reconcile();
+}
+window.addEventListener('popstate', e => {
+  const d = Number(e.state?.tsuzuki) || 0;
+  const ours = settling;                      // diese Bewegung kam von reconcile()
+  settling = false;
+  historyDepth = d;
+  if (!ours && d < trail.length) {            // System-Zurück: so viele Schritte zurück
+    let prev;
+    while (trail.length > d) prev = trail.pop();
+    restore(prev);
+    renderQuiet();
+  }
+  reconcile();                                // vorwärts (Rechner) oder inzwischen getippt: abgleichen
+});
+// Leiste: von vorn. Aus dem Schreiben führt „zurück“ dann in den Rückblick, die
+// Start-Ansicht — solange es Einträge gibt; ohne Einträge ist Schreiben der Start.
+function openReflectTab() {
+  trimTrail(0);
+  view = 'reflect';
+  render();
+}
+function openWriteTab() {
+  if (!Object.keys(entries).length) trimTrail(0);
+  else if (trail.length) { trimTrail(1); trail[0] = reflectStart(); }
+  else pushStep(reflectStart());
+  openWrite(todayKey());
+}
+
+function openFilter(f, step = true) {
+  if (step) pushStep();
+  filter = f;
+  view = 'filter';
+  render();
+}
 function openThread(key) { openFilter({ kind: 'thread', key }); }
 function openToken(kind, name) { openFilter({ kind, name: overviewName(kind, name) }); }
 // Kopfzeile in der Schreibweise der Übersicht, egal welche angetippt wurde
@@ -356,7 +430,7 @@ function overviewName(kind, name) {
   const key = tokenKey(name, ignoreCase);
   return (list.find(([n]) => tokenKey(n, ignoreCase) === key) || [name])[0];
 }
-function openPeriod(p) { openFilter({ kind: 'period', unit: p.unit, from: p.from, to: p.to }); }
+function openPeriod(p, step = true) { openFilter({ kind: 'period', unit: p.unit, from: p.from, to: p.to }, step); }
 function openSearch(q) { openFilter({ kind: 'search', q }); }
 
 // ── Export / Import ───────────────────────────────────────────
@@ -419,7 +493,7 @@ function importMarkdown(md) {
   if (invalid) parts.push(`${invalid} mit ungültigem Datum`);
   if (added) toast(parts.join(' · '), 'Rückgängig', undoImport);
   else toast(parts.join(' · '));
-  view = 'reflect'; render();
+  openReflectTab();
 }
 
 // ── Import rückgängig (Backlog 7.5 A8) ────────────────────────
@@ -692,7 +766,7 @@ function renderReflect() {
   main.className = '';
   main.innerHTML = html;
 
-  document.getElementById('go-write').onclick = () => openWrite(todayKey());
+  document.getElementById('go-write').onclick = openWriteTab;
   const hint = document.getElementById('install-hint');
   if (hint) {
     document.getElementById('hint-export').onclick = exportMarkdown;
@@ -746,7 +820,7 @@ const TAPS = {
   continue: el => continueFrom(el.dataset.continue),
   month: el => openPeriod(periodOf('month', el.dataset.month)),
   openPeriod: el => { const [unit, from] = el.dataset.openPeriod.split('|'); openPeriod(periodOf(unit, from)); },
-  draft: el => openWrite(el.dataset.draft),
+  draft: el => openWrite(el.dataset.draft, null, true),
   more: el => { tokensExpanded[el.dataset.more] = !tokensExpanded[el.dataset.more]; renderReflect(); },
 };
 const TAP_SELECTOR = '[data-kind], [data-thread], [data-continue], [data-month], [data-open-period], [data-draft], [data-more]';
@@ -759,7 +833,7 @@ main.addEventListener('click', e => {
   const body = e.target.closest('.card[data-day] .card-body');
   if (!body || e.target.closest('[role="button"], button')) return;
   if (String(window.getSelection?.() || '')) return;
-  openWrite(body.closest('.card').dataset.day);
+  openWrite(body.closest('.card').dataset.day, null, true);
 });
 
 // Ein @/#-Knopf; mit Zahl in der Übersicht, ohne in den Zeitraum-Karten.
@@ -883,9 +957,10 @@ function renderFilter() {
   html += '</div>';
   main.className = '';
   main.innerHTML = html;
-  document.getElementById('back').onclick = () => { view = 'reflect'; render(); };
+  document.getElementById('back').onclick = goBack;
   main.querySelectorAll('[data-shift]').forEach(el => {
-    if (!el.disabled) el.onclick = () => openPeriod(shiftPeriod(filter, Number(el.dataset.shift)));
+    // Blättern ersetzt den Zeitraum — kein eigener Schritt zurück.
+    if (!el.disabled) el.onclick = () => openPeriod(shiftPeriod(filter, Number(el.dataset.shift)), false);
   });
   if (isSearch) {
     const input = document.getElementById('search-input');
@@ -923,10 +998,10 @@ function renderSearchResults() {
 
 // ── Hilfe (?) — kurz, ruhig; oben Darstellung und Export/Import ──
 // Der Hauch der Jahreszeit (Tipp auf „Tsuzuki“) bleibt bewusst ungenannt (4.9).
-let helpReturn = 'reflect';   // wohin „zurück“ führt
+// Ein zweiter Tipp auf „?“ führt zurück, dorthin, wo man war.
 function openHelp() {
-  if (view === 'help') { view = helpReturn; renderQuiet(); return; }
-  helpReturn = view;
+  if (view === 'help') { goBack(); return; }
+  pushStep();
   view = 'help';
   render();
 }
@@ -1065,7 +1140,7 @@ function renderHelp() {
     <p class="help-note">Kein Streak, kein Zwang. Manches zeigt sich erst, wenn man es antippt.</p>
     <p class="help-version">Version ${esc(versionLabel())}</p>
   </div>`;
-  document.getElementById('back').onclick = () => { view = helpReturn; renderQuiet(); };
+  document.getElementById('back').onclick = goBack;
   document.getElementById('do-export').onclick = exportMarkdown;
   document.getElementById('do-import').onclick = () => importInput.click();
   document.getElementById('do-reload').onclick = e => reloadApp(e.currentTarget);
@@ -1106,8 +1181,8 @@ function renderNav() {
     <button class="nav-btn ${w ? 'active' : ''}" id="nav-write"><span class="nav-glyph">筆</span><span class="nav-label">Schreiben</span></button>
     <button class="nav-btn ${r ? 'active' : ''}" id="nav-reflect"><span class="nav-glyph">省</span><span class="nav-label">Zurückblicken</span></button>
   `;
-  document.getElementById('nav-write').onclick = () => openWrite(todayKey());
-  document.getElementById('nav-reflect').onclick = () => { view = 'reflect'; render(); };
+  document.getElementById('nav-write').onclick = openWriteTab;
+  document.getElementById('nav-reflect').onclick = openReflectTab;
 }
 
 // ── Ein Hauch der Jahreszeit (Tipp auf „Tsuzuki“) ─────────────
@@ -1213,5 +1288,6 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+reconcile();   // neu geladen mitten in einer Ansicht: alte Verlaufseinträge räumen
 if (view === 'write') openWrite(todayKey()); else render();
 window.__tsuzukiReady = true;   // für die Startmeldung in index.html: app.js ist angelaufen

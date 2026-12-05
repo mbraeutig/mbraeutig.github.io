@@ -14,7 +14,7 @@
 <script>/* Farbschema vor dem ersten Zeichnen — dieselbe Regel wie applyTheme() in app.js */
 (function(){var t;try{t=localStorage.getItem('tsuzuki.theme');}catch(e){/* gesperrt: dann gilt das System */}
 try{if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}})();</script>
-<meta name="tsuzuki-version" content="20261205-214030"><!-- der Deploy stempelt die Version -->
+<meta name="tsuzuki-version" content="20261205-215137"><!-- der Deploy stempelt die Version -->
 <script>/* Frühe Fehler sammeln — für die Startmeldung am Ende, falls app.js nicht anläuft */
 window.__tsuzukiErrors=[];addEventListener('error',function(e){__tsuzukiErrors.push(e.error&&e.error.stack||e.message||String(e));});</script>
 <style>
