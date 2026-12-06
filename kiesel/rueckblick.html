@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>Kiesel</title>
+    <!-- PWA (SPEC.md §9.7): installierbar, offline nutzbar, Farben wie die App -->
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" type="image/png" href="icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="icons/icon-180.png" />
+    <meta name="theme-color" content="#F6F3EC" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#161614" media="(prefers-color-scheme: dark)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Kiesel" />
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      /* These styles make the body full-height */
+      html,
+      body {
+        height: 100%;
+      }
+      /* These styles disable body scrolling if you are using <ScrollView> */
+      body {
+        overflow: hidden;
+      }
+      /* These styles make the root element full-height */
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+    <!-- Breite Fenster (Desktop): eine Spalte in Handybreite, mittig; daneben Papier (SPEC.md §9.7).
+         Breite = spacing.column, Farben = paper in src/ui/theme.ts (ein Test vergleicht beides). -->
+    <style id="kiesel-column">
+      body {
+        margin: 0;
+        background-color: #F6F3EC;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background-color: #161614;
+        }
+      }
+      #root {
+        width: 100%;
+        max-width: 480px;
+        margin: 0 auto;
+      }
+      /* Kein Fokusrahmen des Browsers um die Eingabezeile: Ihre Linie wird beim Schreiben dunkler. */
+      textarea {
+        outline: none;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>Kiesel braucht JavaScript.</noscript>
+    <!-- The root element for your Expo app. -->
+    <div id="root"></div>
+    <script>
+      // Service Worker für den Offline-Betrieb – nur in der veröffentlichten Fassung (ohne Port),
+      // nicht auf dem Entwicklungsserver (:8081), sonst stört der Cache beim Entwickeln.
+      if ('serviceWorker' in navigator && location.port === '') {
+        window.addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+      }
+    </script>
+  <script src="/kiesel/_expo/static/js/web/entry-eb7629a29c11a085e9a417b8e61b9a69.js" defer></script>
+</body>
+</html>
