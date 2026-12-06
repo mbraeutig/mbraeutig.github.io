@@ -7,7 +7,7 @@
 // anfassen, Pfade relativ zum Scope. scripts/deploy-pages.ts ersetzt `kiesel-v1` durch eine
 // Kennung des Bundles; so löscht jede neue Version die Dateien der alten.
 
-const CACHE = 'kiesel-eb7629a29c11';
+const CACHE = 'kiesel-be9e7a068cef';
 
 self.addEventListener('install', () => self.skipWaiting());
 
