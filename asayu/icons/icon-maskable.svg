@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Full bleed; the content stays inside the central safe zone (radius 40 %) for Android masks:
+       the farthest point, the end of the line with its cap, lies 180 px from the centre. -->
+  <rect width="512" height="512" fill="#F6F4EF"/>
+  <path d="M121 316 A135 135 0 0 1 391 316 Z" fill="#1E6670"/>
+  <line x1="96" y1="316" x2="416" y2="316" stroke="#22211F" stroke-width="18" stroke-linecap="round"/>
+</svg>

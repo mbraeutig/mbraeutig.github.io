@@ -1,0 +1,253 @@
+{
+  "version": 1,
+  "things": [
+    {
+      "id": "vorlage-zen",
+      "containerId": "lists",
+      "order": 1,
+      "type": "list",
+      "text": "30 Tage Zen #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-01",
+      "containerId": "thing:vorlage-zen",
+      "order": 1,
+      "type": "note",
+      "text": "Was hast du heute zum ersten Mal bemerkt? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-02",
+      "containerId": "thing:vorlage-zen",
+      "order": 2,
+      "type": "note",
+      "text": "Welches Geräusch hat dich heute begleitet? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-03",
+      "containerId": "thing:vorlage-zen",
+      "order": 3,
+      "type": "note",
+      "text": "Wann warst du heute ganz bei einer Sache? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-04",
+      "containerId": "thing:vorlage-zen",
+      "order": 4,
+      "type": "note",
+      "text": "Welcher Bissen hat heute wirklich geschmeckt? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-05",
+      "containerId": "thing:vorlage-zen",
+      "order": 5,
+      "type": "note",
+      "text": "Wie sah der Himmel heute aus? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-06",
+      "containerId": "thing:vorlage-zen",
+      "order": 6,
+      "type": "note",
+      "text": "Was hat dir dein Körper heute gesagt? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-07",
+      "containerId": "thing:vorlage-zen",
+      "order": 7,
+      "type": "note",
+      "text": "Welcher Moment war heute ganz still? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-08",
+      "containerId": "thing:vorlage-zen",
+      "order": 8,
+      "type": "note",
+      "text": "Welche Alltagsarbeit war heute deine Übung? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-09",
+      "containerId": "thing:vorlage-zen",
+      "order": 9,
+      "type": "note",
+      "text": "Was hättest du heute weglassen können? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-10",
+      "containerId": "thing:vorlage-zen",
+      "order": 10,
+      "type": "note",
+      "text": "Was war heute einfacher als gedacht? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-11",
+      "containerId": "thing:vorlage-zen",
+      "order": 11,
+      "type": "note",
+      "text": "Was hast du heute langsamer gemacht als sonst? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-12",
+      "containerId": "thing:vorlage-zen",
+      "order": 12,
+      "type": "note",
+      "text": "Worauf hast du heute gewartet, und wie war das Warten? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-13",
+      "containerId": "thing:vorlage-zen",
+      "order": 13,
+      "type": "note",
+      "text": "Was besitzt du, das du gerade nicht brauchst? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-14",
+      "containerId": "thing:vorlage-zen",
+      "order": 14,
+      "type": "note",
+      "text": "Was hast du heute nur einmal getan statt zweimal? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-15",
+      "containerId": "thing:vorlage-zen",
+      "order": 15,
+      "type": "note",
+      "text": "Woran hältst du gerade fest? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-16",
+      "containerId": "thing:vorlage-zen",
+      "order": 16,
+      "type": "note",
+      "text": "Was hat sich heute verändert, ohne dein Zutun? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-17",
+      "containerId": "thing:vorlage-zen",
+      "order": 17,
+      "type": "note",
+      "text": "Welcher Gedanke kam heute immer wieder? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-18",
+      "containerId": "thing:vorlage-zen",
+      "order": 18,
+      "type": "note",
+      "text": "Worüber hast du dich heute geärgert, und wie lange? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-19",
+      "containerId": "thing:vorlage-zen",
+      "order": 19,
+      "type": "note",
+      "text": "Was durfte heute unfertig bleiben? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-20",
+      "containerId": "thing:vorlage-zen",
+      "order": 20,
+      "type": "note",
+      "text": "Was hättest du heute getan, wenn du nichts beweisen müsstest? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-21",
+      "containerId": "thing:vorlage-zen",
+      "order": 21,
+      "type": "note",
+      "text": "Was war heute zum letzten Mal so? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-22",
+      "containerId": "thing:vorlage-zen",
+      "order": 22,
+      "type": "note",
+      "text": "Wem hast du heute wirklich zugehört? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-23",
+      "containerId": "thing:vorlage-zen",
+      "order": 23,
+      "type": "note",
+      "text": "Wer hat dir heute etwas gegeben, ohne es zu wissen? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-24",
+      "containerId": "thing:vorlage-zen",
+      "order": 24,
+      "type": "note",
+      "text": "Wessen Arbeit steckt in etwas, das du heute benutzt hast? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-25",
+      "containerId": "thing:vorlage-zen",
+      "order": 25,
+      "type": "note",
+      "text": "Wo warst du heute freundlich, ohne nachzudenken? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-26",
+      "containerId": "thing:vorlage-zen",
+      "order": 26,
+      "type": "note",
+      "text": "Was hast du heute nicht gesagt, und war das gut? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-27",
+      "containerId": "thing:vorlage-zen",
+      "order": 27,
+      "type": "note",
+      "text": "Was wäre dir heute mit Anfängeraugen aufgefallen? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-28",
+      "containerId": "thing:vorlage-zen",
+      "order": 28,
+      "type": "note",
+      "text": "Was weißt du heute nicht, und ist das in Ordnung? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-29",
+      "containerId": "thing:vorlage-zen",
+      "order": 29,
+      "type": "note",
+      "text": "Welche Frage aus diesem Monat beschäftigt dich noch? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    },
+    {
+      "id": "vorlage-zen-30",
+      "containerId": "thing:vorlage-zen",
+      "order": 30,
+      "type": "note",
+      "text": "Was nimmst du aus diesen 30 Tagen mit? #zen",
+      "createdAt": "2026-12-04T23:00:00.000Z"
+    }
+  ]
+}

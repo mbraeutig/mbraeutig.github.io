@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de" data-beasties-container>
+<head>
+  <meta charset="utf-8">
+  <title>Asayu</title>
+  <base href="/asayu/">
+  <!-- resizes-content: the on-screen keyboard shrinks the layout, so the capture input stays visible -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#F6F4EF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#161614" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <script>
+    // Darstellung chosen in the help, applied before the first paint (no flash of the other colors).
+    // Same keys and values as loadTheme() and loadTextSize() in ui/appearance.ts; the app takes over from here.
+    try {
+      var theme = localStorage.getItem('asayu.theme');
+      if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      if (localStorage.getItem('asayu.textSize') === 'large') document.documentElement.dataset.textSize = 'large';
+    } catch (e) {}
+  </script>
+<style>:root{--surface:#F6F4EF;--surface-raised:#FFFFFF;--carry-surface:#EFECE4;--border:#E4E0D6;--ink:#22211F;--ink-muted:#6E6A62;--marker:#8A857C;--marker-done:#B9B4A9;--marker-check:#FDFCF9;--accent:#1E6670;--warn:#B5482A;--focus-ring:rgba(30, 102, 112, .45);--font-body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;--font-display:"Shippori Mincho", Georgia, "Times New Roman", serif;--text-body:17px;--text-meta:13px;--text-label:12px;--text-section:19px;--label-tracking:.08em;--leading-body:1.45;--leading-display:1.2;--weight-regular:400;--weight-medium:500;--row-min-height:44px;--marker-circle:17px;--marker-dash-width:11px;--marker-stroke:1.5px;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:28px;--radius-md:12px;--radius-lg:14px;--input-height:48px;--page-max-width:640px;--page-top:48px;--gesture-bar:34px;color-scheme:light dark}*{box-sizing:border-box}html,body{overscroll-behavior-x:none}body{margin:0;background:var(--surface);color:var(--ink);font-family:var(--font-body)}</style><link rel="stylesheet" href="styles-OJUHG2A3.css" media="print" data-beasties-media="all"><noscript><link rel="stylesheet" href="styles-OJUHG2A3.css"></noscript></head>
+<body>
+  <app-stream-page></app-stream-page>
+<script src="main-K3E4ROV6.js" type="module"></script><script>document.querySelectorAll('link[data-beasties-media]').forEach(function(l){l.media=l.getAttribute('data-beasties-media');l.removeAttribute('data-beasties-media')})</script></body>
+</html>
