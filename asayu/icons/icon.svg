@@ -1,6 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Asayu (朝夕, morning and evening): the sun at the horizon, rising or setting. -->
+  <!-- Asayu (朝夕, morning and evening): the sun at the horizon and its reflection on the water. -->
   <rect width="512" height="512" rx="112" fill="#F6F4EF"/>
-  <path d="M121 316 A135 135 0 0 1 391 316 Z" fill="#1E6670"/>
-  <line x1="96" y1="316" x2="416" y2="316" stroke="#22211F" stroke-width="18" stroke-linecap="round"/>
+  <path d="M121 260 A135 135 0 0 1 391 260 Z" fill="#1E6670"/>
+  <g stroke="#1E6670" stroke-width="20" stroke-linecap="round">
+    <line x1="140" y1="298" x2="372" y2="298"/>
+    <line x1="180" y1="338" x2="332" y2="338" opacity=".6"/>
+    <line x1="220" y1="378" x2="292" y2="378" opacity=".35"/>
+  </g>
 </svg>
