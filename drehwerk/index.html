@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drehwerk</title>
+<meta name="claude:search" content="Drehwerk ist ein Zauberwürfel-Löser zum Lernen, nach der Anfängermethode: Fotos der sechs Seiten hochladen, Farben prüfen und korrigieren, dann zeigt ein drehbarer 3D-Würfel jeden Zug. Die Lösung ist in Phasen gegliedert, vom Gänseblümchen über das weiße Kreuz bis zu den gelben Ecken, mit Erklärung und Notation zu jedem Schritt. Umschaltbar zwischen Anfängermethode und F2L, mit Vergleich der Zugzahl. Jedes Pattern wird als benannter Block mit Erkennungsbild und Merkhilfe gezeigt, ein Fokus-Modus hebt die beteiligten Steine hervor. Mit Übungsmodus (Quiz), Modus „Selbst drehen“ (Züge per Tastatur oder Tastenfeld eingeben, die App prüft jeden Zug), Drehpfeilen auf dem 3D-Würfel, Lernstand je Pattern in vier Stufen (Kennengelernt, Erkannt, Selbst gedreht, Auswendig) und einer Pattern-Bibliothek mit Training des unsichersten Patterns. Auch bekannt als Rubik's-Cube-Solver oder 3x3-Lernhilfe.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121317);--ink:light-dark(#15161a,#ecebe6);--mute:light-dark(#5d6068,#a3a5ad);--line:light-dark(#e3e2dd,#2b2d33);--card:light-dark(#f4f3ef,#1a1c21);--stage:#1d1f24;--acc:#d62b2b;--acc2:light-dark(#b3201f,#ff5a4f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #ffd21f;outline-offset:2px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:14px max(4vw,16px);background:var(--stage);color:#f4f4f0}
+header h1{font-size:clamp(22px,3vw,30px);line-height:1.05;margin:0;font-weight:700;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+header h1 small{font-size:15px;font-weight:400;color:#c9cad0}
+.logo{display:grid;grid-template-columns:repeat(3,9px);gap:2px}
+.logo i{width:9px;height:9px;border-radius:2px}
+nav{display:flex;gap:6px;margin-left:auto}
+nav button{border:0;background:transparent;color:#c9cad0;padding:10px 16px;border-radius:999px;min-height:44px;font-weight:500}
+nav button[aria-selected=true]{background:#f4f4f0;color:#15161a}
+main>section[hidden],#solve[hidden]{display:none}
+
+/* Lösen */
+#solve{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+#stage{position:sticky;top:0;align-self:start;background:var(--stage);height:min(calc(100vh - 72px),760px);min-height:360px;touch-action:none;overflow:hidden}
+#stage canvas{display:block;width:100%;height:100%;position:absolute;inset:0;cursor:grab}
+#hold{position:absolute;left:16px;top:14px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+.tag{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.1);color:#f4f4f0;border-radius:999px;padding:5px 12px 5px 6px;font-size:14px}
+.tag i{width:18px;height:18px;border-radius:4px;display:inline-block}
+#big{position:absolute;left:16px;right:16px;bottom:16px;color:#f4f4f0;display:flex;align-items:flex-end;gap:16px;pointer-events:none}
+#bigTok{font-size:clamp(48px,8vw,88px);font-weight:700;line-height:.9;letter-spacing:-.02em}
+#bigTxt{font-size:15px;color:#c9cad0;max-width:30ch;padding-bottom:6px}
+#bigTxt b{display:block;color:#f4f4f0;font-weight:500;font-size:16px}
+#resetView{position:absolute;right:12px;top:10px;background:rgba(255,255,255,.1);border:0;color:#f4f4f0;border-radius:999px;padding:8px 14px;min-height:40px;font-size:14px}
+#no3d{display:none;position:absolute;inset:0;place-items:center;color:#c9cad0;padding:24px;text-align:center}
+.no3d #no3d{display:grid}
+#panel{padding:22px max(3vw,16px) 28px;display:flex;flex-direction:column;gap:18px}
+#panel h2{font-size:clamp(26px,3vw,36px);line-height:1.05;margin:0}
+#phDesc{margin:6px 0 0;color:var(--mute)}
+#stepBox{background:var(--card);border-radius:14px;padding:16px}
+#stepTxt{margin:0 0 12px;font-weight:500}
+#blocks{display:flex;flex-wrap:wrap;gap:8px}
+.blk{border-radius:10px;padding:6px 8px 8px;display:grid;gap:5px;border:1px dashed var(--mute)}
+.blk.alg{border:2px solid var(--line);background:var(--bg)}
+.blk.alg.cur{border-color:var(--acc)}
+.blk .bn{font-size:13px;color:var(--mute);font-weight:500}
+.blk.alg .bn{color:var(--ink)}
+.blk.alg.cur .bn{color:var(--acc2)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+#hint{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start;border-left:4px solid var(--acc);padding:4px 0 4px 14px}
+#hint[hidden]{display:none}
+#hint figure{margin:0;width:132px}
+#hint figcaption{font-size:13px;color:var(--mute);line-height:1.3;margin-top:4px}
+#mini{width:132px;height:132px;display:block}
+#hKind{margin:0;font-size:13px;color:var(--mute)}
+#hName{margin:0 0 6px;font-size:22px;line-height:1.1}
+#hRec{margin:0 0 8px}
+#hMem{margin:0;font-size:15px;color:var(--mute)}
+#hMem b{color:var(--ink);font-weight:500}
+#hOpts{display:flex;flex-wrap:wrap;gap:8px}
+#hOpts:empty,#hFb:empty,#hScore:empty{display:none}
+#hOpts button{min-height:44px;border-radius:10px;border:2px solid var(--ink);background:var(--bg);padding:6px 14px;font-weight:500}
+#hOpts button:hover{background:var(--card)}
+#hFb{margin:0 0 8px;font-weight:500}
+#hFb.ok{color:#16a34a}#hFb.no{color:var(--acc2)}
+#hScore{margin:8px 0 0;font-size:14px;color:var(--mute)}
+#practice{background:var(--stage);color:#f4f4f0;border-radius:14px;padding:14px 16px;display:grid;gap:8px}
+#practice[hidden]{display:none}
+#practice p{margin:0}
+#practice summary{cursor:pointer;color:#c9cad0;font-size:15px}
+#practice code{display:block;margin-top:6px;font-size:15px;line-height:1.6;word-spacing:4px}
+#practice .btn{background:transparent;color:#f4f4f0;border-color:#4a4d55;min-height:44px}
+#lib .band{padding:24px max(4vw,16px) 8px}
+#lib h2{font-size:clamp(28px,3.4vw,40px);line-height:1.05;margin:0 0 8px}
+#libSeg{max-width:420px;margin-top:16px}
+#libList{padding:8px max(4vw,16px) 40px}
+#libList h3{font-size:22px;margin:24px 0 10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--card);border-radius:14px;padding:14px;display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:start}
+.card svg{width:110px;height:110px}
+.card h4{margin:0 0 4px;font-size:18px;line-height:1.15}
+.card code{display:block;font-size:14px;margin-bottom:6px;color:var(--acc2);font-weight:500}
+.card p{margin:0 0 6px;font-size:14px;line-height:1.45}
+.card .m{color:var(--mute)}
+.card .btn{grid-column:1/-1;min-height:44px}
+select{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:16px;padding:4px 8px}
+@media(max-width:480px){#hint{grid-template-columns:minmax(0,1fr)}}
+.chips button{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-width:44px;min-height:40px;padding:4px 9px;font-weight:500}
+.chips button.done{opacity:.4}
+.chips button.now{background:var(--acc);border-color:var(--acc);color:#fff}
+.chips button.rot{font-style:italic}
+.ctrl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.ctrl button{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:14px;line-height:1.15;padding:4px}
+.ctrl #play{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;font-size:15px;color:var(--mute)}
+.row label{display:flex;align-items:center;gap:8px}
+input[type=range]{accent-color:var(--acc);width:130px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+#phases{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+#phases button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;text-align:left;border:0;background:transparent;padding:8px 10px;border-radius:10px;min-height:44px}
+#phases button:hover{background:var(--card)}
+#phases li.cur button{background:var(--card)}
+#phases .pn{font-weight:500}
+#phases .pc{font-size:14px;color:var(--mute)}
+#phases .bar{grid-column:1/-1;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+#phases .bar i{display:block;height:100%;background:var(--acc)}
+#phases li.ok .bar i{background:#16a34a}
+#total{font-size:14px;color:var(--mute);margin:0}
+#meth{display:grid;gap:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:12px;padding:4px;gap:4px}
+.seg button{border:0;background:transparent;border-radius:9px;min-height:44px;font-weight:500}
+.seg button[aria-checked=true]{background:var(--ink);color:var(--bg)}
+#cmp{display:grid;gap:6px}
+.cr{display:grid;grid-template-columns:8.5em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;color:var(--mute)}
+.cr .tr{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.cr .tr i{display:block;height:100%;background:var(--mute)}
+.cr.on{color:var(--ink);font-weight:500}.cr.on .tr i{background:var(--acc)}
+.cr i b{display:block;height:100%;background:rgba(255,255,255,.35)}
+#cmpNote{margin:0;font-size:14px;color:var(--mute)}
+#pad{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:12px}
+#pad[hidden]{display:none}
+#pad button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:16px}
+#pad button:hover{background:var(--card)}
+#padNote{grid-column:1/-1;margin:2px 0 0;font-size:13px;color:var(--mute)}
+#selfFb{margin:10px 0 0;font-weight:500}
+#selfFb:empty{display:none}
+#selfFb.ok{color:#16a34a}#selfFb.no{color:var(--acc2)}
+#hStage{margin:0 0 6px;font-size:13px;color:var(--mute)}
+#hStage:empty{display:none}
+.lv{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--mute);margin:0 0 6px}
+.lv i{width:9px;height:9px;border-radius:50%;background:var(--line);flex:none}
+.lv i.on{background:var(--acc)}
+.lv.top i.on{background:#16a34a}
+.lv span{margin-left:4px}
+#libLearn{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:16px}
+#libLearn p{margin:0;color:var(--mute)}
+
+/* Erfassen */
+#scan .band{padding:24px max(4vw,16px)}
+#scan h2{font-size:clamp(28px,3.4vw,40px);line-height:1.05;margin:0 0 8px}
+.lead{max-width:68ch;margin:0;color:var(--mute)}
+.steps{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;list-style:none;counter-reset:s}
+.steps li{background:var(--card);border-radius:10px;padding:8px 12px;font-size:15px}
+#tools{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px max(4vw,16px)}
+#pal{display:flex;flex-wrap:wrap;gap:6px}
+#pal button{display:flex;align-items:center;gap:6px;border:2px solid var(--line);background:var(--bg);border-radius:10px;padding:4px 10px 4px 4px;min-height:44px;font-size:14px}
+#pal button i{width:30px;height:30px;border-radius:6px;border:1px solid rgba(0,0,0,.2)}
+#pal button[aria-pressed=true]{border-color:var(--ink)}
+#pal button.bad b{color:var(--acc2)}
+#faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:14px;padding:20px max(4vw,16px)}
+.face{background:var(--card);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.fh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.fh b{font-size:18px}
+.fh span{font-size:14px;color:var(--mute)}
+.g9{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;background:#15161a;padding:6px;border-radius:10px;aspect-ratio:1;max-width:220px;width:100%;align-self:center}
+.g9 button{border:0;border-radius:6px;min-height:44px;padding:0}
+.g9 button.c{box-shadow:inset 0 0 0 3px rgba(0,0,0,.25)}
+.fa{display:flex;gap:6px}
+.fa label,.fa button{flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:14px;cursor:pointer;text-align:center}
+.fa label.has{border-color:#16a34a}
+.fa input{position:absolute;width:1px;height:1px;opacity:0}
+.hint{margin:0;font-size:14px;color:var(--mute)}
+#check{margin:0 max(4vw,16px);padding:16px;border-radius:14px;background:var(--card);display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+#msgs{margin:0;padding-left:20px;color:var(--acc2)}
+#msgs.ok{list-style:none;padding:0;color:#16a34a;font-weight:500}
+.btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:8px 18px;font-weight:500}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+#more{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:20px max(4vw,16px) 36px}
+#code{flex:1 1 320px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:8px 12px;font-size:16px;font-family:ui-monospace,Consolas,monospace}
+#codeNote{flex-basis:100%;margin:0;font-size:14px;color:var(--mute)}
+
+/* Foto-Dialog */
+#pm{position:fixed;inset:0;background:rgba(10,10,12,.78);display:grid;place-items:center;z-index:20;padding:16px}
+#pm[hidden]{display:none}
+#pmBox{background:var(--bg);border-radius:16px;padding:16px;width:min(640px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px}
+#pmBox h3{margin:0;font-size:22px}
+#pcv{width:100%;height:auto;border-radius:10px;touch-action:none;background:#000}
+#pmBox .row{justify-content:space-between}
+@media(max-width:600px){nav{width:100%;margin:0}nav button{flex:1;padding:10px 8px;font-size:15px}#bigTxt{font-size:14px}}
+@media(max-width:860px){#solve{grid-template-columns:minmax(0,1fr)}#stage{position:relative;height:min(62vh,520px)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="logo" aria-hidden="true"><i style="background:#d62b2b"></i><i style="background:#ffd21f"></i><i style="background:#16a34a"></i><i style="background:#1f5fd1"></i><i style="background:#f4f4f0"></i><i style="background:#ff7a1a"></i><i style="background:#16a34a"></i><i style="background:#d62b2b"></i><i style="background:#ffd21f"></i></span>Drehwerk <small>Zauberwürfel lösen lernen, Pattern für Pattern</small></h1>
+  <nav role="tablist">
+    <button id="tabScan" role="tab" aria-selected="false" aria-controls="scan" tabindex="-1">1 · Würfel erfassen</button>
+    <button id="tabSolve" role="tab" aria-selected="true" aria-controls="solve">2 · Lösung</button>
+    <button id="tabLib" role="tab" aria-selected="false" aria-controls="lib" tabindex="-1">3 · Pattern</button>
+  </nav>
+</header>
+<main>
+<section id="solve" role="tabpanel" aria-labelledby="tabSolve">
+  <div id="stage">
+    <div id="hold"></div>
+    <button id="resetView">Ansicht zurücksetzen</button>
+    <div id="big"><div id="bigTok"></div><div id="bigTxt"></div></div>
+    <div id="no3d">Die 3D-Ansicht konnte nicht geladen werden. Die Züge rechts funktionieren trotzdem.</div>
+  </div>
+  <div id="panel">
+    <div id="practice" hidden>
+      <p><b id="prName"></b></p>
+      <details><summary>Am echten Würfel einstellen</summary><p>Gelösten Würfel mit Gelb oben und Grün vorne halten, dann diese Züge drehen:</p><code id="prSeq"></code></details>
+      <div class="row"><button class="btn" id="prNew">Neuer Fall</button><button class="btn" id="prTrain">Nächstes unsicheres Pattern</button><button class="btn" id="prBack">Zurück zu meinem Würfel</button></div>
+    </div>
+    <div id="meth">
+      <div class="seg" role="radiogroup" aria-label="Methode">
+        <button id="mBeginner" role="radio" data-m="beginner">Anfängermethode</button>
+        <button id="mF2l" role="radio" data-m="f2l">F2L</button>
+      </div>
+      <div id="cmp"></div>
+    </div>
+    <div>
+      <h2 id="phName">Lösung</h2>
+      <p id="phDesc"></p>
+    </div>
+    <div id="stepBox">
+      <p id="stepTxt"></p>
+      <div id="blocks"></div>
+      <p id="selfFb" aria-live="polite"></p>
+      <div id="pad" hidden aria-label="Züge eingeben">
+        <button data-t="U">U</button><button data-t="R">R</button><button data-t="F">F</button><button data-t="D">D</button><button data-t="L">L</button><button data-t="B">B</button>
+        <button data-t="U'">U'</button><button data-t="R'">R'</button><button data-t="F'">F'</button><button data-t="D'">D'</button><button data-t="L'">L'</button><button data-t="B'">B'</button>
+        <p id="padNote">Tastatur: R dreht rechts im Uhrzeigersinn, Umschalt+R dagegen. Für R2 zweimal R.</p>
+      </div>
+    </div>
+    <div id="hint">
+      <figure>
+        <svg id="mini" viewBox="0 0 140 140" role="img" aria-label="Ausgangslage"></svg>
+        <figcaption>Oben, darunter vorne, rechts daneben</figcaption>
+      </figure>
+      <div>
+        <p id="hKind"></p>
+        <p id="hStage"></p>
+        <h3 id="hName"></h3>
+        <p id="hRec"></p>
+        <div id="hOpts"></div>
+        <p id="hFb"></p>
+        <p id="hMem"></p>
+        <p id="hScore"></p>
+      </div>
+    </div>
+    <div class="ctrl">
+      <button id="bStepPrev">Schritt zurück</button>
+      <button id="bPrev">◀ Zug</button>
+      <button id="play">Abspielen</button>
+      <button id="bNext">Zug ▶</button>
+      <button id="bStepNext">Schritt vor</button>
+    </div>
+    <div class="row">
+      <label>Tempo <input type="range" id="speed" min="0.4" max="3" step="0.1" value="1"></label>
+      <label>Anhalten <select id="pmode"><option value="pattern">vor jedem Pattern</option><option value="step">nach jedem Schritt</option><option value="none">gar nicht</option></select></label>
+      <label><input type="checkbox" id="focus" checked> Fokus-Modus</label>
+      <label><input type="checkbox" id="quiz"> Übungsmodus</label>
+      <label><input type="checkbox" id="self"> Selbst drehen</label>
+    </div>
+    <ol id="phases"></ol>
+    <p id="total"></p>
+  </div>
+</section>
+
+<section id="lib" role="tabpanel" aria-labelledby="tabLib" hidden>
+  <div class="band">
+    <h2>Pattern-Bibliothek</h2>
+    <p class="lead">Jedes Pattern mit Ausgangslage, Erkennungsregel und Merkhilfe. Mit „Üben“ bekommst du einen Würfel, auf dem genau dieser Fall vorkommt; der Übungsmodus fragt dich dann, welches Pattern dran ist.</p>
+    <div class="seg" id="libSeg" role="radiogroup" aria-label="Methode der Bibliothek">
+      <button role="radio" data-m="beginner">Anfängermethode</button>
+      <button role="radio" data-m="f2l">F2L</button>
+    </div>
+    <div id="libLearn"><p id="libSum"></p><button class="btn pri" id="train">Training: unsicherstes Pattern</button><button class="btn" id="learnReset">Lernstand zurücksetzen</button></div>
+  </div>
+  <div id="libList"></div>
+</section>
+
+<section id="scan" role="tabpanel" aria-labelledby="tabScan" hidden>
+  <div class="band">
+    <h2>Fotografiere die sechs Seiten</h2>
+    <p class="lead">Halte den Würfel immer gleich: Gelb oben, Grün vorne. Pro Seite ein Foto, der Würfel möglichst bildfüllend, bei Tageslicht ohne Blitz. Danach prüfst du die erkannten Farben und tippst falsche Felder an, um sie zu ändern.</p>
+    <ul class="steps">
+      <li>Oben: Grün unten im Bild</li><li>Vorne, rechts, hinten, links: Gelb oben im Bild</li><li>Unten: Grün oben im Bild</li>
+    </ul>
+  </div>
+  <div id="tools">
+    <span>Farbe zum Malen:</span>
+    <div id="pal"></div>
+  </div>
+  <div id="faces"></div>
+  <div id="check">
+    <ul id="msgs"></ul>
+    <span class="row"><button class="btn" id="fix" hidden></button>
+    <button class="btn pri" id="go">Lösung berechnen</button></span>
+  </div>
+  <div id="more">
+    <input id="code" aria-label="Würfel-Code" placeholder="Würfel-Code mit 54 Buchstaben" spellcheck="false" autocomplete="off">
+    <button class="btn" id="codeIn">Code übernehmen</button>
+    <button class="btn" id="codeCopy">Code kopieren</button>
+    <button class="btn" id="demo">Zufällig verdrehen</button>
+    <button class="btn" id="clear">Gelöster Würfel</button>
+    <p id="codeNote">Der Code enthält die Seiten in der Reihenfolge oben, rechts, vorne, unten, links, hinten, je 9 Felder zeilenweise, mit W Y G B R O für die Farben.</p>
+  </div>
+</section>
+</main>
+
+<div id="pm" hidden>
+  <div id="pmBox" role="dialog" aria-modal="true" aria-labelledby="pmT">
+    <h3 id="pmT">Würfel im Foto markieren</h3>
+    <p class="hint" id="pmHint">Ziehe das Quadrat über den Würfel. Mit der Ecke unten rechts oder dem Regler änderst du die Größe.</p>
+    <canvas id="pcv"></canvas>
+    <div class="row">
+      <label>Größe <input type="range" id="psize" min="15" max="100" value="70"></label>
+      <span>
+        <button class="btn" id="pmNo">Abbrechen</button>
+        <button class="btn pri" id="pmOk">Übernehmen</button>
+      </span>
+    </div>
+  </div>
+</div>
+
+<script src="cube.js"></script>
+<script src="patterns.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const { FACES, NAMES, PHASES } = Cube;
+const COL = { W: '#f4f4f0', Y: '#ffd21f', G: '#16a34a', B: '#1f5fd1', R: '#d62b2b', O: '#ff7a1a' };
+const REF = { W: [225, 228, 225], Y: [235, 215, 40], G: [20, 160, 80], B: [25, 80, 200], R: [195, 30, 40], O: [245, 115, 25] };
+const ORDER = 'UFRBLD';
+const CTR = { U: 'Y', R: 'O', F: 'G', D: 'W', L: 'R', B: 'B' };
+const FN = { U: 'Oben', F: 'Vorne', R: 'Rechts', B: 'Hinten', L: 'Links', D: 'Unten' };
+const HINT = {
+  U: 'Würfel zu dir kippen, Grün zeigt nach unten.',
+  F: 'Gelb oben im Bild.',
+  R: 'Würfel einmal nach links drehen, Gelb oben.',
+  B: 'Noch einmal nach links drehen, Gelb oben.',
+  L: 'Noch einmal nach links drehen, Gelb oben.',
+  D: 'Würfel von dir weg kippen, Grün zeigt nach oben.'
+};
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- Zustand ---------- */
+let scan = {}, raw = {}, man = {}, paint = 'W';
+let sol = null, idx = 0, playing = false, tab = 'solve';
+const fromStr = str => { FACES.split('').forEach((f, k) => { scan[f] = str.slice(k * 9, k * 9 + 9).split(''); man[f] = Array(9).fill(false); }); };
+const toStr = () => FACES.split('').map(f => scan[f].join('')).join('');
+
+/* ---------- Erfassen ---------- */
+$('pal').innerHTML = Object.keys(COL).map(c => `<button data-c="${c}" aria-pressed="${c === paint}"><i style="background:${COL[c]}"></i>${NAMES[c]} <b id="n${c}">9</b></button>`).join('');
+$('pal').onclick = e => { const b = e.target.closest('button'); if (!b) return; paint = b.dataset.c; $('pal').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+$('faces').innerHTML = [...ORDER].map(f => `<div class="face">
+  <div class="fh"><b>${FN[f]}</b><span id="fc${f}"></span></div>
+  <div class="g9" id="g${f}">${[...Array(9)].map((_, k) => `<button data-f="${f}" data-k="${k}" ${k === 4 ? 'class="c"' : ''} aria-label="${FN[f]} Feld ${k + 1}"></button>`).join('')}</div>
+  <div class="fa"><label id="l${f}">Foto<input type="file" accept="image/*" id="file${f}"></label><button id="rot${f}" aria-label="${FN[f]} drehen">Drehen ↻</button></div>
+  <p class="hint">${HINT[f]}</p></div>`).join('');
+$('faces').addEventListener('click', e => {
+  const b = e.target.closest('.g9 button'); if (!b) return;
+  scan[b.dataset.f][+b.dataset.k] = paint; man[b.dataset.f][+b.dataset.k] = true; drawScan();
+});
+const RK = [6, 3, 0, 7, 4, 1, 8, 5, 2];
+const rotArr = a => a.map((_, k) => a[RK[k]]);
+function rotFace(f, n) { for (let q = 0; q < n; q++) { scan[f] = rotArr(scan[f]); man[f] = rotArr(man[f]); if (raw[f]) raw[f] = rotArr(raw[f]); } }
+/* Sucht die kleinste Zahl gedrehter Seiten, die den Würfel lösbar macht */
+let fixRots = null;
+function autoFix() {
+  const fs = FACES.split(''), opts = fs.map(f => { const o = [scan[f]]; for (let q = 1; q < 4; q++) o.push(rotArr(o[q - 1])); return o; });
+  let best = null;
+  for (let m = 0; m < 4096; m++) {
+    const r = fs.map((_, j) => (m >> (2 * j)) & 3), cost = r.filter(Boolean).length;
+    if (best && cost >= best.cost) continue;
+    if (Cube.validate(opts.flatMap((o, j) => o[r[j]])).ok) best = { r, cost };
+  }
+  return best && best.cost ? best.r : null;
+}
+$('fix').onclick = () => { if (!fixRots) return; FACES.split('').forEach((f, j) => rotFace(f, fixRots[j])); drawScan(); };
+for (const f of ORDER) {
+  $('file' + f).onchange = e => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; const img = new Image(); img.onload = () => openPhoto(f, img); img.src = URL.createObjectURL(file); };
+  $('rot' + f).onclick = () => { rotFace(f, 1); drawScan(); };
+}
+function drawScan() {
+  const cnt = {};
+  for (const f of ORDER) {
+    $('g' + f).querySelectorAll('button').forEach((b, k) => { b.style.background = COL[scan[f][k]]; b.title = NAMES[scan[f][k]]; });
+    $('fc' + f).textContent = 'Mitte ' + NAMES[scan[f][4]];
+    $('l' + f).classList.toggle('has', !!raw[f]);
+    $('l' + f).firstChild.textContent = raw[f] ? 'Neues Foto' : 'Foto';
+    scan[f].forEach(c => cnt[c] = (cnt[c] || 0) + 1);
+  }
+  for (const c in COL) { $('n' + c).textContent = cnt[c] || 0; $('n' + c).parentNode.classList.toggle('bad', (cnt[c] || 0) !== 9); }
+  const v = Cube.validate(toStr().split(''));
+  $('msgs').className = v.ok ? 'ok' : '';
+  $('msgs').innerHTML = '';
+  (v.ok ? ['Alles stimmig: Der Würfel ist lösbar.'] : v.msgs).forEach(m => { const li = document.createElement('li'); li.textContent = m; $('msgs').appendChild(li); });
+  $('go').disabled = !v.ok;
+  fixRots = !v.ok && Object.keys(COL).every(c => cnt[c] === 9) ? autoFix() : null;
+  $('fix').hidden = !fixRots;
+  if (fixRots) {
+    const parts = FACES.split('').map((f, j) => fixRots[j] ? `${FN[f]} ${fixRots[j] === 2 ? '180°' : fixRots[j] === 1 ? '90° rechts' : '90° links'}` : '').filter(Boolean);
+    $('fix').textContent = 'Ausrichtung korrigieren: ' + parts.join(', ');
+    const li = document.createElement('li'); li.textContent = 'Die Farben stimmen, aber mindestens eine Seite ist im Foto gedreht. Der Knopf rechts dreht sie passend.'; $('msgs').prepend(li);
+  }
+  $('code').value = toStr();
+  try { localStorage.setItem('wuerfel-scan', toStr()); } catch (e) {}
+}
+
+/* Farberkennung */
+function lab([r, g, b]) {
+  const f = v => (v /= 255, v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92);
+  const R = f(r), G = f(g), B = f(b);
+  const h = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  const X = h((R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047), Y = h(R * 0.2126 + G * 0.7152 + B * 0.0722), Z = h((R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883);
+  return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+}
+const dist = (a, b) => ((a[0] - b[0]) * 0.6) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+function classify() {
+  const ph = [...ORDER].filter(f => raw[f]);
+  if (!ph.length) return;
+  // Die Mitte ergibt sich aus der Seite (Fotoanleitung: Gelb oben, Grün vorne), nicht aus alten Daten
+  for (const f of ph) scan[f][4] = CTR[f];
+  const ref = {};
+  for (const f of ph) ref[CTR[f]] = lab(raw[f][4]);
+  for (const c in REF) if (!ref[c]) ref[c] = lab(REF[c]);
+  // Kapazität nur aus fotografierten Seiten: Mitten und Handkorrekturen sind schon vergeben
+  const cap = { W: 9, Y: 9, G: 9, B: 9, R: 9, O: 9 };
+  for (const f of ph) scan[f].forEach((c, k) => { if (k === 4 || man[f][k]) cap[c]--; });
+  const items = [];
+  for (const f of ph) for (let k = 0; k < 9; k++) if (k !== 4 && !man[f][k]) { const l = lab(raw[f][k]); for (const c in ref) items.push([dist(l, ref[c]), f, k, c]); }
+  items.sort((a, b) => a[0] - b[0]);
+  const done = {};
+  for (const [, f, k, c] of items) { const id = f + k; if (done[id] || cap[c] <= 0) continue; done[id] = 1; cap[c]--; scan[f][k] = c; }
+  for (const [, f, k, c] of items) { const id = f + k; if (!done[id]) { done[id] = 1; scan[f][k] = c; } }
+}
+
+/* Foto-Dialog */
+const pcv = $('pcv'), pctx = pcv.getContext('2d');
+let pm = null;
+function openPhoto(f, img) {
+  const sc = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.round(img.naturalWidth * sc), h = Math.round(img.naturalHeight * sc);
+  const src = document.createElement('canvas'); src.width = w; src.height = h;
+  const sx = src.getContext('2d', { willReadFrequently: true }); sx.drawImage(img, 0, 0, w, h);
+  URL.revokeObjectURL(img.src);
+  pcv.width = w; pcv.height = h;
+  const s = Math.min(w, h) * 0.7;
+  pm = { f, src, sx, w, h, x: (w - s) / 2, y: (h - s) / 2, s, drag: null };
+  $('psize').value = 70;
+  $('pmT').textContent = 'Seite ' + FN[f] + ' markieren';
+  $('pm').hidden = false; drawPhoto(); $('pmOk').focus();
+}
+function samples() {
+  const { x, y, s, sx } = pm, out = [];
+  for (let k = 0; k < 9; k++) {
+    const cx = x + (k % 3 + 0.5) * s / 3, cy = y + (((k / 3) | 0) + 0.5) * s / 3, r = Math.max(1, Math.round(s / 3 * 0.18));
+    const d = sx.getImageData(Math.round(cx - r), Math.round(cy - r), 2 * r, 2 * r).data;
+    const px = [];
+    for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]);
+    px.sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]));
+    const mid = px.slice(Math.floor(px.length * 0.15), Math.ceil(px.length * 0.8));
+    out.push([0, 1, 2].map(j => mid.reduce((a, p) => a + p[j], 0) / mid.length));
+  }
+  return out;
+}
+function drawPhoto() {
+  const { x, y, s, w, h } = pm;
+  pctx.drawImage(pm.src, 0, 0);
+  pctx.fillStyle = 'rgba(0,0,0,.55)';
+  pctx.beginPath(); pctx.rect(0, 0, w, h); pctx.rect(x, y + s, s, -s); pctx.fill('evenodd');
+  const lw = Math.max(2, s / 120);
+  pctx.strokeStyle = '#fff'; pctx.lineWidth = lw;
+  pctx.strokeRect(x, y, s, s);
+  pctx.beginPath();
+  for (let i = 1; i < 3; i++) { pctx.moveTo(x + i * s / 3, y); pctx.lineTo(x + i * s / 3, y + s); pctx.moveTo(x, y + i * s / 3); pctx.lineTo(x + s, y + i * s / 3); }
+  pctx.stroke();
+  samples().forEach((c, k) => {
+    const cx = x + (k % 3 + 0.5) * s / 3, cy = y + (((k / 3) | 0) + 0.5) * s / 3;
+    pctx.beginPath(); pctx.arc(cx, cy, s / 3 * 0.18, 0, 7);
+    pctx.fillStyle = `rgb(${c.map(Math.round)})`; pctx.fill(); pctx.stroke();
+  });
+  pctx.fillStyle = '#fff'; const hs = Math.max(14, s * 0.07);
+  pctx.fillRect(x + s - hs, y + s - hs, hs, hs);
+}
+const clampPm = () => { pm.s = Math.max(30, Math.min(pm.s, pm.w, pm.h)); pm.x = Math.max(0, Math.min(pm.x, pm.w - pm.s)); pm.y = Math.max(0, Math.min(pm.y, pm.h - pm.s)); };
+const ppos = e => { const r = pcv.getBoundingClientRect(); return [(e.clientX - r.left) * pm.w / r.width, (e.clientY - r.top) * pm.h / r.height]; };
+pcv.addEventListener('pointerdown', e => {
+  const [px, py] = ppos(e), { x, y, s } = pm, hs = Math.max(24, s * 0.12);
+  if (Math.abs(px - (x + s)) < hs && Math.abs(py - (y + s)) < hs) pm.drag = { m: 'size' };
+  else { if (px < x || py < y || px > x + s || py > y + s) { pm.x = px - s / 2; pm.y = py - s / 2; clampPm(); } pm.drag = { m: 'move', dx: px - pm.x, dy: py - pm.y }; }
+  pcv.setPointerCapture(e.pointerId); drawPhoto();
+});
+pcv.addEventListener('pointermove', e => {
+  if (!pm || !pm.drag) return;
+  const [px, py] = ppos(e);
+  if (pm.drag.m === 'size') pm.s = Math.max(px - pm.x, py - pm.y);
+  else { pm.x = px - pm.drag.dx; pm.y = py - pm.drag.dy; }
+  clampPm(); $('psize').value = Math.round(pm.s / Math.min(pm.w, pm.h) * 100); drawPhoto();
+});
+pcv.addEventListener('pointerup', () => pm && (pm.drag = null));
+$('psize').oninput = e => { const c = [pm.x + pm.s / 2, pm.y + pm.s / 2]; pm.s = Math.min(pm.w, pm.h) * e.target.value / 100; pm.x = c[0] - pm.s / 2; pm.y = c[1] - pm.s / 2; clampPm(); drawPhoto(); };
+const closePhoto = () => { $('pm').hidden = true; const f = pm && pm.f; pm = null; if (f) $('file' + f).parentNode.focus(); };
+$('pmNo').onclick = closePhoto;
+$('pmOk').onclick = () => { raw[pm.f] = samples(); man[pm.f] = Array(9).fill(false); closePhoto(); classify(); drawScan(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pm').hidden) closePhoto(); });
+
+$('go').onclick = () => { practice = null; showPractice(); if (compute(toStr())) setTab('solve'); };
+$('codeIn').onclick = () => {
+  const c = $('code').value.toUpperCase().replace(/[^WYGBRO]/g, '');
+  if (c.length !== 54) { $('msgs').className = ''; $('msgs').innerHTML = '<li>Der Code braucht genau 54 Buchstaben (W Y G B R O).</li>'; return; }
+  fromStr(c); raw = {}; drawScan();
+};
+$('codeCopy').onclick = async () => { try { await navigator.clipboard.writeText(toStr()); $('codeCopy').textContent = 'Kopiert'; } catch (e) { $('code').select(); $('codeCopy').textContent = 'Markiert, jetzt kopieren'; } setTimeout(() => $('codeCopy').textContent = 'Code kopieren', 1800); };
+$('demo').onclick = () => { fromStr(Cube.applySeq(Cube.SOLVED_STATE, Cube.scramble()).join('')); raw = {}; drawScan(); };
+$('clear').onclick = () => { fromStr(Cube.SOLVED_STATE.join('')); raw = {}; drawScan(); };
+
+/* ---------- Lösung ---------- */
+let sols = null, method = 'beginner', answered = {}, score = { r: 0, n: 0 }, practice = null;
+/* Lernstand (je Pattern, siehe Patterns.LEARN) und Selbst drehen */
+let learn = {};
+try { learn = JSON.parse(localStorage.getItem('wuerfel-lernstand')) || {}; } catch (e) {}
+try { $('self').checked = localStorage.getItem('wuerfel-selbst') === '1'; } catch (e) {}
+// selfRun: laufender Versuch im aktuellen Pattern-Block; selfPart: halb erledigte Doppeldrehung (U von U2)
+let selfRun = null, selfPart = null, selfQ = [], selfErr = '', selfMsg = null;
+const SELF = () => $('self').checked;
+const curState = () => (selfPart ? selfPart.s : sol.states[idx]);
+const entryOf = id => window.Patterns ? Patterns.entryOf(id) : null;
+const stageOf = id => { const e = entryOf(id); return e ? Patterns.stage(learn[e.id], e) : 0; };
+function learnUpd(id, fn) {
+  const e = entryOf(id); if (!e) return;
+  learn[e.id] = fn(learn[e.id]);
+  try { localStorage.setItem('wuerfel-lernstand', JSON.stringify(learn)); } catch (x) {}
+}
+// Züge ausblenden: ab Stufe „Selbst gedreht“ wird das Pattern auswendig gedreht (nicht bei freien Pattern)
+function selfHide(b) {
+  const B = sol.blocks[b];
+  if (!SELF() || B.k !== 'alg') return false;
+  if (selfRun && selfRun.b === b) return selfRun.hidden;
+  const e = entryOf(B.id);
+  return !!e && !e.free && stageOf(B.id) >= 3;
+}
+const masked = i => !!sol && i >= idx && i < sol.moves.length && selfHide(sol.moves[i].b) && !(selfRun && selfRun.b === sol.moves[i].b && selfRun.reveal === i);
+function selfActive() {
+  if (!SELF() || !sol || idx >= sol.moves.length || pendingQ()) return false;
+  return sol.blocks[sol.moves[idx].b].k === 'alg';
+}
+function ensureRun() {
+  const b = sol.moves[idx].b;
+  if (selfRun && selfRun.b === b) return selfRun;
+  const hidden = selfHide(b);
+  return (selfRun = { b, hidden, errs: 0, help: 0, wrong: 0, reveal: -1, mid: idx !== sol.blocks[b].a });
+}
+const resetSelf = () => { selfRun = null; selfPart = null; selfQ = []; selfErr = ''; };
+// Nach jedem fertigen Zug i (idx ist jetzt i + 1): Pattern-Ende erkennen und Lernstand fortschreiben
+function moved(i) {
+  const b = sol.moves[i].b, B = sol.blocks[b];
+  if (selfRun) { selfRun.wrong = 0; selfRun.reveal = -1; }
+  if (!window.Patterns || B.k !== 'alg' || idx !== B.b) return;
+  const before = stageOf(B.id);
+  learnUpd(B.id, Patterns.LEARN.seen);
+  if (selfRun && selfRun.b === b) {
+    if (!selfRun.mid) {
+      const ok = !selfRun.errs && !selfRun.help, hidden = selfRun.hidden;
+      learnUpd(B.id, q => Patterns.LEARN.self(q, ok, hidden));
+      selfMsg = { b, ok, hidden, up: stageOf(B.id) > before, st: stageOf(B.id), max: Patterns.maxStage(entryOf(B.id)) };
+    }
+    selfRun = null;
+  }
+}
+// Eingabe eines Zuges im Modus „Selbst drehen“
+// Während einer Drehung getippte Züge abarbeiten (nach jeder Drehung, auch nach „Zug ▶“ und Zurück)
+const drainSelf = () => { if (selfQ.length) selfInput(selfQ.shift()); };
+function selfInput(t) {
+  // Nicht mehr dran (Pattern zu Ende, Quizfrage): vorgemerkte Züge verwerfen, sonst landen sie im nächsten Pattern
+  if (!selfActive()) { selfQ = []; return; }
+  if (anim) { if (selfQ.length < 4) selfQ.push(t); return; }
+  playing = false;
+  const r = ensureRun(), rem = selfPart ? selfPart.t : sol.moves[idx].t, nu = Cube.tokN(t), nr = Cube.tokN(rem);
+  if (t[0] === rem[0] && nu === nr) {
+    selfErr = '';
+    turn(t, () => { selfPart = null; idx++; moved(idx - 1); paint3d(); ui(); drainSelf(); });
+  } else if (t[0] === rem[0] && nr === 2) {
+    selfErr = '';
+    const s = Cube.applyTok(curState(), t);
+    turn(t, () => { selfPart = { t, s }; paint3d(); ui(); drainSelf(); });
+  } else {
+    r.errs++; r.wrong++; selfQ = [];
+    if (r.wrong >= 2) r.reveal = idx;
+    selfErr = r.wrong >= 2 ? `${t} passt nicht. Der nächste Zug ist ${rem}.` : `${t} passt hier nicht. Versuch es noch einmal.`;
+    paint3d(); ui();
+  }
+}
+try { if (localStorage.getItem('wuerfel-methode') === 'f2l') method = 'f2l'; } catch (e) {}
+const order = () => Cube.METHODS[method].ph;
+const pos = p => order().indexOf(p);
+function build(s, m) {
+  const moves = Cube.solve(s, m), states = [s];
+  moves.forEach(x => states.push(Cube.applyTok(states[states.length - 1], x.t)));
+  const steps = [];
+  moves.forEach((x, i) => { const L = steps[steps.length - 1]; if (L && L.sn === x.sn) L.b = i + 1; else steps.push({ ph: x.ph, txt: x.txt, sn: x.sn, a: i, b: i + 1 }); });
+  const blocks = moves.blocks.map(B => Object.assign({}, B, { a: -1, b: -1 }));
+  moves.forEach((x, i) => { const B = blocks[x.b]; if (B.a < 0) B.a = i; B.b = i + 1; });
+  return { moves, states, steps, blocks };
+}
+function compute(str) {
+  const s = str.split('');
+  if (!Cube.validate(s).ok) return false;
+  stopPlay(); resetSelf(); selfMsg = null;
+  let ns;
+  try { ns = { beginner: build(s, 'beginner'), f2l: build(s, 'f2l') }; }
+  catch (e) {
+    console.error(e);
+    $('msgs').className = ''; $('msgs').innerHTML = '<li>Für diesen Würfel konnte keine Lösung berechnet werden. Bitte die Farben noch einmal prüfen.</li>';
+    return false;
+  }
+  sols = ns;
+  answered = {};
+  setMethod(method);
+  return true;
+}
+function setMethod(m) {
+  if (anim) return;
+  method = m; sol = sols[m]; idx = 0; playing = false; resetSelf(); selfMsg = null;
+  try { localStorage.setItem('wuerfel-methode', m); } catch (e) {}
+  setRadio('#meth .seg button', m);
+  const tot = k => sols[k].moves.length, mid = k => sols[k].moves.filter(x => [3, 4, 9].includes(x.ph)).length;
+  const mx = Math.max(tot('beginner'), tot('f2l'), 1);
+  $('cmp').innerHTML = ['beginner', 'f2l'].map(k => `<div class="cr${k === m ? ' on' : ''}"><span>${Cube.METHODS[k].n}</span><span class="tr"><i style="width:${tot(k) / mx * 100}%"><b style="width:${tot(k) ? mid(k) / tot(k) * 100 : 0}%;margin-left:${tot(k) ? sols[k].moves.filter(x => x.ph < 3).length / tot(k) * 100 : 0}%"></b></i></span><span>${tot(k)} Züge</span></div>`).join('')
+    + `<p id="cmpNote">Erste zwei Ebenen (heller Abschnitt): ${mid('beginner')} Züge mit Ecken + Mittelkanten, ${mid('f2l')} Züge mit F2L. Die letzte Ebene läuft bei beiden gleich ab, ihre Zugzahl hängt aber davon ab, wie die Steine danach liegen.</p>`;
+  renderPhases(); paint3d(); ui();
+}
+document.querySelectorAll('#meth .seg button').forEach(b => b.onclick = () => sols && setMethod(b.dataset.m));
+const stepAt = i => { const st = sol.steps; if (!st.length) return -1; if (i >= sol.moves.length) return st.length - 1; return st.findIndex(s => i >= s.a && i < s.b); };
+const FW = { U: 'obere', D: 'untere', R: 'rechte', L: 'linke', F: 'vordere', B: 'hintere' };
+function desc(t) {
+  const f = t[0], n = Cube.tokN(t);
+  const R = {
+    y: ['', 'Ganzen Würfel drehen: die rechte Seite kommt nach vorne', 'Ganzen Würfel halb herum drehen: die Rückseite kommt nach vorne', 'Ganzen Würfel drehen: die linke Seite kommt nach vorne'],
+    x: ['', 'Ganzen Würfel kippen: die Vorderseite geht nach oben', 'Ganzen Würfel auf den Kopf stellen', 'Ganzen Würfel kippen: die Vorderseite geht nach unten'],
+    z: ['', 'Ganzen Würfel kippen: die Oberseite geht nach rechts', 'Ganzen Würfel auf den Kopf stellen', 'Ganzen Würfel kippen: die Oberseite geht nach links']
+  };
+  if (R[f]) return R[f][n];
+  return `Die ${FW[f]} Seite ` + (n === 2 ? 'zweimal drehen (180°)' : n === 1 ? 'im Uhrzeigersinn drehen' : 'gegen den Uhrzeigersinn drehen') + (f === 'U' || f === 'F' || f === 'R' ? '' : ', von dieser Seite aus gesehen');
+}
+function renderPhases() {
+  $('phases').innerHTML = order().map(k => [PHASES[k], k]).map(([p, k]) => `<li id="p${k}"><button data-k="${k}"><span class="pn">${p.n}</span><span class="pc" id="pc${k}"></span><span class="bar"><i id="pb${k}"></i></span></button></li>`).join('');
+  $('total').textContent = `${sol.moves.length} Züge insgesamt, in ${sol.steps.length} Schritten.`;
+}
+$('phases').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const k = +b.dataset.k, i = sol.moves.findIndex(m => pos(m.ph) >= pos(k));
+  jump(i < 0 ? sol.moves.length : i);
+};
+function ui() {
+  if (!sol) return;
+  const N = sol.moves.length, si = stepAt(idx), st = sol.steps[si];
+  const cur = idx < N ? sol.moves[idx] : null;
+  const ph = cur ? cur.ph : 8;
+  const s = sol.states[idx];
+  $('phName').textContent = cur ? PHASES[ph].n : 'Gelöst!';
+  $('phDesc').textContent = cur ? PHASES[ph].d : 'Jede Seite ist einfarbig. Über die Phasen kannst du jeden Abschnitt noch einmal ansehen.';
+  const pq = pendingQ();
+  const cb = cur ? cur.b : -1;
+  const sb = st ? [...new Set(sol.moves.slice(st.a, st.b).map(m => m.b))] : [];
+  const hid = sb.find(b => isHidden(b, cb));
+  const memo = sb.find(b => selfHide(b) && idx < sol.blocks[b].b);
+  $('stepTxt').textContent = st ? `Schritt ${si + 1} von ${sol.steps.length}: ${hid !== undefined ? 'Übung: Welches Pattern ist gleich dran?' : memo !== undefined ? `Auswendig: „${sol.blocks[memo].n}“ selbst drehen` : st.txt}` : 'Dieser Würfel ist schon gelöst.';
+  $('blocks').innerHTML = sb.map(b => { const B = sol.blocks[b]; if (hid !== undefined && b >= hid) return `<div class="blk alg${b === cb ? ' cur' : ''}"><span class="bn">?</span><div class="chips"><button disabled>?</button></div></div>`; return `<div class="blk ${B.k}${b === cb ? ' cur' : ''}"><span class="bn">${B.n}</span><div class="chips">${sol.moves.slice(B.a, B.b).map((m, j) => { const i = B.a + j; if (masked(i)) return `<button disabled class="${i === idx ? 'now' : ''}">?</button>`; return `<button data-i="${i}" class="${i < idx ? 'done' : i === idx ? 'now' : ''}${m.t[0] === m.t[0].toLowerCase() ? ' rot' : ''}">${m.t}${i === idx && selfPart ? ' ½' : ''}</button>`; }).join('')}</div></div>`; }).join('');
+  drawHint(sb, cb);
+  const act = selfActive(), rem = cur ? (selfPart ? selfPart.t : cur.t) : '';
+  $('bigTok').textContent = pq || (cur && masked(idx)) ? '?' : cur ? rem : '✓';
+  $('bigTxt').innerHTML = '';
+  const bb = document.createElement('b'); bb.textContent = cur ? `Zug ${idx + 1} von ${N}` : 'Fertig';
+  if (act) bb.textContent = 'Du bist dran · ' + bb.textContent;
+  $('bigTxt').append(bb, pq ? 'Erst die Frage beantworten' : cur && masked(idx) ? 'Das Pattern auswendig drehen' : cur ? desc(rem) : `${N} Züge`);
+  $('pad').hidden = !act;
+  const done = selfMsg && idx === sol.blocks[selfMsg.b].b ? selfMsg : null;
+  $('selfFb').className = selfErr ? 'no' : done ? (done.ok ? 'ok' : 'no') : '';
+  $('selfFb').textContent = act && selfErr ? selfErr
+    : done ? (done.ok ? 'Fehlerfrei geschafft!' : 'Geschafft, aber mit Fehlern oder Hilfe. Das Pattern kommt bald wieder dran.') + (done.up ? ` Neue Stufe: ${Patterns.STAGES[done.st]}.` : '')
+    : act ? (masked(idx) ? 'Dreh das Pattern selbst: Tastatur oder Tasten unten. „Zug ▶“ zeigt den nächsten Zug (zählt als Hilfe).' : 'Dreh selbst: Tastatur oder Tasten unten.') : '';
+  $('hold').innerHTML = [['Vorne', s[22]], ['Oben', s[4]]].map(([l, c]) => `<span class="tag"><i style="background:${COL[c]}"></i>${l}: ${NAMES[c]}</span>`).join('');
+  order().forEach(k => {
+    const ms = sol.moves.filter(m => m.ph === k).length, a = sol.moves.findIndex(m => m.ph === k);
+    const done = ms ? Math.max(0, Math.min(ms, idx - a)) : 0;
+    $('pc' + k).textContent = ms ? `${ms} Züge` : 'schon erledigt';
+    $('pb' + k).style.width = (ms ? done / ms * 100 : (pos(ph) > pos(k) || !cur ? 100 : 0)) + '%';
+    $('p' + k).classList.toggle('cur', !!cur && k === ph);
+    $('p' + k).classList.toggle('ok', ms ? done === ms : pos(ph) > pos(k) || !cur);
+  });
+  $('play').textContent = playing ? 'Pause' : idx >= N ? 'Von vorn' : 'Abspielen';
+}
+$('blocks').onclick = e => { const b = e.target.closest('button'); if (b) jump(+b.dataset.i); };
+$('focus').onchange = () => { paint3d(); ui(); };
+/* Fokus: welche Steine beteiligt sind und wo ihr Ziel liegt */
+const GROUPS = (() => { const m = {}; Cube.GEO.forEach((g, i) => (m[g.p.join()] = m[g.p.join()] || []).push(i)); return Object.values(m); })();
+const sk = a => a.slice().sort().join('');
+function focusMap(s, B, force) {
+  const f = new Array(54).fill('on'), tgt = new Set();
+  if (!B || !B.foc.p.length || (!force && !$('focus').checked)) return { f, tgt };
+  const keys = B.foc.p.map(sk);
+  for (const g of GROUPS) {
+    if (g.length === 1) continue;
+    const on = keys.includes(sk(g.map(i => s[i])));
+    if (!on) g.forEach(i => f[i] = 'dim');
+    if (B.foc.tgt && keys.includes(sk(g.map(i => s[((i / 9) | 0) * 9 + 4])))) g.forEach(i => tgt.add(i));
+  }
+  return { f, tgt };
+}
+const DIM = '#3b3e45', TGT = '#ff3fa4';
+function setupRec(B) {
+  const ms = sol.moves.slice(B.a, B.b).map(m => m.t);
+  const y = ms.some(t => 'xyz'.includes(t[0])), u = ms.some(t => t[0] === 'U');
+  if (B.n === 'Würfel halten') return 'Halte den Würfel mit Weiß unten und Gelb oben. Diese Haltung bleibt bis zum Schluss.';
+  return (y ? 'Ganzen Würfel drehen, bis das Ziel vorne rechts liegt' : '') + (y && u ? ', dann ' : '') + (u ? (y ? 'mit U die obere Ebene drehen, bis der Stein passend steht' : 'Mit U die obere Ebene drehen, bis alles passend steht') : '') + '.';
+}
+function miniSVG(s, fm) {
+  const face = (o, x0, y0) => [...Array(9)].map((_, k) => { const i = o + k, c = fm.f[i] === 'dim' && k !== 4 ? DIM : COL[s[i]]; return `<rect x="${x0 + (k % 3) * 22}" y="${y0 + ((k / 3) | 0) * 22}" width="20" height="20" rx="3" fill="${c}"${fm.tgt.has(i) ? ` stroke="${TGT}" stroke-width="2.5"` : ''}/>`; }).join('');
+  return `<rect x="0" y="0" width="140" height="140" rx="10" fill="#1d1f24"/>` + face(0, 4, 4) + face(18, 4, 72) + face(9, 72, 72);
+}
+const QZ = () => window.Patterns && Patterns.QUIZ;
+function isHidden(b, cb) {
+  return $('quiz').checked && !!window.Patterns && cb >= 0 && (b > cb || (b === cb && sol.blocks[b].a === idx)) && !!Patterns.quizOf(sol.blocks[b].id) && !(method + b in answered);
+}
+function pendingQ() {
+  if (!$('quiz').checked || !sol || !window.Patterns || idx >= sol.moves.length) return null;
+  const b = sol.moves[idx].b, B = sol.blocks[b];
+  if (B.a !== idx) return null;
+  const q = Patterns.quizOf(B.id);
+  return q && !(method + b in answered) ? { b, B, q } : null;
+}
+function drawHint(sb, cb) {
+  const box = $('hint');
+  if (!sb.length) { box.hidden = true; return; }
+  box.hidden = false;
+  $('hOpts').innerHTML = ''; $('hFb').textContent = ''; $('hFb').className = ''; $('hStage').textContent = '';
+  $('hScore').textContent = $('quiz').checked && score.n ? `Übung: ${score.r} von ${score.n} richtig` : '';
+  const pq = pendingQ();
+  if (pq) {
+    const Q = QZ()[pq.q.g];
+    $('hKind').textContent = 'Übung'; $('hName').textContent = Q.q;
+    $('hRec').textContent = 'Schau dir die farbigen Steine an und entscheide.'; $('hMem').innerHTML = '';
+    $('hOpts').innerHTML = Q.o.map(([a, l]) => `<button data-a="${a}">${l}</button>`).join('');
+    $('mini').innerHTML = miniSVG(sol.states[idx], focusMap(sol.states[idx], pq.B, true));
+    return;
+  }
+  const algs = sb.filter(b => sol.blocks[b].k === 'alg');
+  const main = algs.find(b => b >= cb) ?? (algs.length ? algs[algs.length - 1] : sb[0]);
+  const B = sol.blocks[main], before = cb >= 0 && cb < main && sol.blocks[cb].k === 'setup';
+  if (before && isHidden(main, cb)) {
+    $('hKind').textContent = 'Übung'; $('hName').textContent = 'Erst ausrichten';
+    $('hRec').textContent = setupRec(sol.blocks[cb]) + ' Danach fragt die App, welches Pattern dran ist.'; $('hMem').innerHTML = '';
+    $('mini').innerHTML = miniSVG(sol.states[idx], focusMap(sol.states[idx], sol.blocks[cb]));
+    return;
+  }
+  $('hKind').textContent = B.k === 'alg' ? (before ? 'Erst ausrichten, dann dieses Pattern' : cb > main || cb < 0 ? 'Pattern erledigt' : 'Pattern') : 'Vorbereitung';
+  $('hName').textContent = B.k === 'alg' ? B.n : 'Ausrichten';
+  const memo = B.k === 'alg' && selfHide(main) && (cb < 0 ? false : cb <= main);
+  $('hRec').textContent = B.k === 'alg' ? (memo ? 'Auswendig: Erkennungsregel und Merkhilfe sind ausgeblendet. Dreh das Pattern selbst.' : B.rec) : setupRec(B);
+  $('hMem').innerHTML = '';
+  const en = B.k === 'alg' && entryOf(B.id);
+  if (en) { const st = stageOf(B.id), mx = Patterns.maxStage(en); $('hStage').textContent = `Lernstand: Stufe ${st} von ${mx} · ${Patterns.STAGES[st]}`; }
+  if (B.mem && !memo) { const b = document.createElement('b'); b.textContent = 'Merkhilfe: '; $('hMem').append(b, B.mem); }
+  const s = sol.states[B.k === 'alg' ? B.a : Math.min(idx, sol.moves.length)];
+  $('mini').innerHTML = miniSVG(s, focusMap(s, B));
+  const k = method + main, q = window.Patterns && Patterns.quizOf(B.id);
+  if (q && k in answered) {
+    const good = answered[k] === q.a, lab = QZ()[q.g].o.find(o => o[0] === q.a)[1];
+    $('hFb').textContent = good ? 'Richtig!' : `Nicht ganz. Richtig ist: ${lab}.`;
+    $('hFb').className = good ? 'ok' : 'no';
+  }
+}
+$('hOpts').onclick = e => {
+  const b = e.target.closest('button'), pq = pendingQ(); if (!b || !pq) return;
+  answered[method + pq.b] = b.dataset.a; score.n++; if (b.dataset.a === pq.q.a) score.r++;
+  const ok = b.dataset.a === pq.q.a; learnUpd(pq.B.id, q => Patterns.LEARN.quiz(q, ok));
+  // paint3d: Drehpfeil erscheint erst nach der Antwort, der Lernstand kann die Züge aus- oder einblenden
+  paint3d(); ui();
+};
+$('quiz').onchange = () => { paint3d(); ui(); };
+$('self').onchange = () => { try { localStorage.setItem('wuerfel-selbst', SELF() ? '1' : '0'); } catch (e) {} selfRun = null; selfErr = ''; paint3d(); ui(); };
+$('pad').onclick = e => { const b = e.target.closest('button[data-t]'); if (b) selfInput(b.dataset.t); };
+function jump(i) { if (anim) return; playing = false; resetSelf(); idx = Math.max(0, Math.min(i, sol.moves.length)); paint3d(); ui(); }
+function next(cb) {
+  if (!sol || anim || idx >= sol.moves.length) return;
+  if (pendingQ()) { playing = false; ui(); $('hOpts').querySelector('button')?.focus(); return; }
+  if (selfActive()) { ensureRun().help++; selfErr = ''; }
+  turn(selfPart ? selfPart.t : sol.moves[idx].t, () => { selfPart = null; idx++; moved(idx - 1); paint3d(); ui(); cb && cb(); drainSelf(); });
+}
+function prev() {
+  if (!sol || anim || (idx <= 0 && !selfPart)) return;
+  playing = false;
+  selfRun = null; selfErr = ''; selfQ = [];
+  if (selfPart) { const t = selfPart.t; turn(Cube.invTok(t), () => { selfPart = null; paint3d(); ui(); drainSelf(); }); return; }
+  turn(Cube.invTok(sol.moves[idx - 1].t), () => { idx--; paint3d(); ui(); drainSelf(); });
+}
+function loop() {
+  if (!playing) return ui();
+  if (idx >= sol.moves.length) { playing = false; return ui(); }
+  const si = stepAt(idx);
+  next(() => {
+    const md = $('pmode').value, nb = idx < sol.moves.length ? sol.moves[idx].b : -1;
+    if (md !== 'none' && stepAt(idx) !== si) { playing = false; ui(); return; }
+    if ((md === 'pattern' || pendingQ() || SELF()) && nb !== sol.moves[idx - 1].b && nb >= 0 && sol.blocks[nb].k === 'alg') { playing = false; ui(); return; }
+    setTimeout(loop, reduce ? 300 : 60 / speed());
+  });
+}
+$('play').onclick = () => {
+  if (!sol) return;
+  if (playing) { playing = false; ui(); return; }
+  if (idx >= sol.moves.length) { jump(0); }
+  playing = true; ui(); loop();
+};
+$('bNext').onclick = () => { playing = false; next(); };
+$('bPrev').onclick = prev;
+$('bStepNext').onclick = () => { const si = stepAt(idx), st = sol.steps[si]; if (st) jump(idx < st.a ? st.a : st.b); };
+$('bStepPrev').onclick = () => { const si = stepAt(idx), st = sol.steps[si]; if (!st) return; jump(idx > st.a ? st.a : si > 0 ? sol.steps[si - 1].a : 0); };
+addEventListener('keydown', e => {
+  // Selbst drehen: Buchstabe = Uhrzeigersinn, mit Umschalt dagegen
+  if (tab === 'solve' && selfActive() && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && /^[urfdlb]$/i.test(e.key) && !e.target.closest('textarea,input[type=text],select')) {
+    e.preventDefault(); selfInput(e.key.toUpperCase() + (e.shiftKey ? "'" : '')); return;
+  }
+  if (tab !== 'solve' || e.target.closest('input,textarea,select,[role=radio],[role=tab]')) return;
+  if (e.key === ' ' && e.target.closest('button,summary,a')) return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); $('bNext').click(); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+  if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+});
+const speed = () => +$('speed').value;
+
+/* ---------- 3D ---------- */
+const T = window.THREE;
+const stage = $('stage');
+let ren, scene, cam, root, cubies = [], stk = [], anim = null, spin = { x: 0.12, y: -0.25 };
+function init3d() {
+  if (!T) { stage.classList.add('no3d'); return; }
+  try {
+    ren = new T.WebGLRenderer({ antialias: true, alpha: true });
+  } catch (e) { stage.classList.add('no3d'); return; }
+  ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+  stage.appendChild(ren.domElement);
+  scene = new T.Scene();
+  cam = new T.PerspectiveCamera(30, 1, 0.1, 100);
+  cam.position.set(5.6, 4.6, 7.6); cam.lookAt(0, -0.15, 0);
+  scene.add(new T.AmbientLight(0xffffff, 0.72));
+  const dl = new T.DirectionalLight(0xffffff, 0.5); dl.position.set(3, 7, 5); scene.add(dl);
+  root = new T.Group(); scene.add(root);
+  const body = new T.MeshLambertMaterial({ color: 0x0d0e10 });
+  const bg = new T.BoxGeometry(0.97, 0.97, 0.97);
+  const sh = new T.Shape(), a = 0.41, r = 0.09;
+  sh.moveTo(-a + r, -a); sh.lineTo(a - r, -a); sh.quadraticCurveTo(a, -a, a, -a + r); sh.lineTo(a, a - r); sh.quadraticCurveTo(a, a, a - r, a);
+  sh.lineTo(-a + r, a); sh.quadraticCurveTo(-a, a, -a, a - r); sh.lineTo(-a, -a + r); sh.quadraticCurveTo(-a, -a, -a + r, -a);
+  const sg = new T.ShapeGeometry(sh);
+  for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+    if (!x && !y && !z) continue;
+    const g = new T.Group(); g.position.set(x, y, z); g.userData.p = [x, y, z];
+    const bm = new T.Mesh(bg, body.clone()); g.userData.body = bm.material;
+    g.add(bm); root.add(g); cubies.push(g);
+  }
+  Cube.GEO.forEach((G, i) => {
+    const c = cubies.find(q => q.userData.p.join() === G.p.join());
+    const m = new T.Mesh(sg, new T.MeshLambertMaterial({ color: 0xffffff }));
+    const [nx, ny, nz] = G.n;
+    m.position.set(nx * 0.487, ny * 0.487, nz * 0.487);
+    if (nx) m.rotation.y = nx * Math.PI / 2; else if (ny) m.rotation.x = -ny * Math.PI / 2; else if (nz < 0) m.rotation.y = Math.PI;
+    c.add(m); stk[i] = m;
+  });
+  const ro = new ResizeObserver(size); ro.observe(stage); size();
+  let d = null;
+  ren.domElement.addEventListener('pointerdown', e => { d = [e.clientX, e.clientY]; ren.domElement.setPointerCapture(e.pointerId); });
+  ren.domElement.addEventListener('pointermove', e => {
+    if (!d) return;
+    spin.y += (e.clientX - d[0]) * 0.01; spin.x = Math.max(-1.3, Math.min(1.3, spin.x + (e.clientY - d[1]) * 0.01));
+    d = [e.clientX, e.clientY]; need();
+  });
+  ren.domElement.addEventListener('pointerup', () => d = null);
+  need();
+}
+function size() { const w = stage.clientWidth, h = stage.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.fov = cam.aspect < 1.3 ? Math.min(70, 40 / cam.aspect) : 31; cam.lookAt(0, -0.55, 0); cam.updateProjectionMatrix(); need(); }
+$('resetView').onclick = () => { spin = { x: 0.12, y: -0.25 }; need(); };
+function paint3d() {
+  if (!root || !sol) return;
+  const s = curState();
+  const B = idx < sol.moves.length ? sol.blocks[sol.moves[idx].b] : null, fm = focusMap(s, B);
+  stk.forEach((m, i) => m.material.color.set(fm.f[i] === 'dim' ? DIM : COL[s[i]] || '#555'));
+  cubies.forEach(c => { const i = Cube.GEO.findIndex(g => g.p.join() === c.userData.p.join()); c.userData.body.color.set(fm.tgt.has(i) ? TGT : '#0d0e10'); });
+  const cur = idx < sol.moves.length ? sol.moves[idx] : null;
+  showArrow(cur && !pendingQ() && !masked(idx) ? (selfPart ? selfPart.t : cur.t) : null);
+  need();
+}
+/* Drehpfeil auf der Seite, die als Nächstes gedreht wird: kurzer Bogen 90°, langer Bogen 180°.
+   Gebaut im Uhrzeigersinn von +z aus gesehen, dann auf die Seite gedreht; gespiegelt für ' */
+let arrQ = null, arrH = null;
+function mkArrow(arc) {
+  const mat = new T.MeshBasicMaterial({ color: 0x22d3ee, side: T.DoubleSide }), rad = 1.12;
+  const g = new T.Group(), inner = new T.Group(), arm = new T.Group();
+  const tor = new T.Mesh(new T.TorusGeometry(rad, 0.07, 8, 48, arc), mat);
+  const cone = new T.Mesh(new T.ConeGeometry(0.2, 0.44, 16), mat);
+  cone.position.set(rad, -0.12, 0); cone.rotation.z = Math.PI;
+  arm.add(tor, cone); arm.rotation.z = Math.PI / 2 - arc / 2;
+  inner.add(arm); g.add(inner); g.visible = false; root.add(g);
+  return g;
+}
+function showArrow(t) {
+  if (!root) return;
+  if (!arrQ) { arrQ = mkArrow(Math.PI * 0.6); arrH = mkArrow(Math.PI * 1.25); }
+  arrQ.visible = arrH.visible = false;
+  if (!t || anim) return;
+  const n = Cube.tokN(t), A = n === 2 ? arrH : arrQ, ax = Cube.AX[t[0]], whole = t[0] === t[0].toLowerCase();
+  A.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(...ax));
+  A.position.set(ax[0] * 1.56, ax[1] * 1.56, ax[2] * 1.56);
+  A.scale.setScalar(whole ? 1.3 : 1);
+  A.children[0].scale.x = n === 3 ? -1 : 1;
+  A.visible = true;
+}
+function turn(t, cb) {
+  if (!root || reduce) { cb(); return; }
+  const f = t[0], n = Cube.tokN(t), ax = Cube.AX[f], whole = f === f.toLowerCase();
+  const piv = new T.Group(); root.add(piv);
+  const sel = cubies.filter(c => whole || c.userData.p[0] * ax[0] + c.userData.p[1] * ax[1] + c.userData.p[2] * ax[2] === 1);
+  sel.forEach(c => piv.attach(c));
+  if (arrQ) arrQ.visible = arrH.visible = false;
+  anim = { piv, sel, axis: new T.Vector3(...ax), ang: (n === 3 ? 1 : -n) * Math.PI / 2, t0: performance.now(), dur: (n === 2 ? 520 : 380) * (whole ? 1.3 : 1) / speed(), cb };
+  need();
+}
+// Hält die Wiedergabe an und bricht eine laufende Drehung ohne Rückruf ab (idx bleibt)
+function stopPlay() {
+  playing = false;
+  if (!anim) return;
+  const A = anim; anim = null;
+  A.sel.forEach(c => { root.attach(c); c.position.set(...c.userData.p); c.rotation.set(0, 0, 0); });
+  root.remove(A.piv);
+  need();
+}
+// Ein Bild anfordern; die Schleife läuft nur, solange eine Drehung animiert wird
+let raf = 0;
+function need() { if (ren && !raf) raf = requestAnimationFrame(frame); }
+function frame(now) {
+  raf = 0;
+  root.rotation.set(spin.x, spin.y, 0);
+  if (anim) {
+    const k = Math.min(1, (now - anim.t0) / anim.dur), e = k < 0.5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2;
+    anim.piv.quaternion.setFromAxisAngle(anim.axis, anim.ang * e);
+    if (k >= 1) {
+      const A = anim; anim = null;
+      A.sel.forEach(c => { root.attach(c); c.position.set(...c.userData.p); c.rotation.set(0, 0, 0); });
+      root.remove(A.piv);
+      A.cb();
+    }
+  }
+  ren.render(scene, cam);
+  if (anim) need();
+}
+
+/* ---------- Tabs ---------- */
+function setTab(t) {
+  tab = t;
+  $('solve').hidden = t !== 'solve'; $('scan').hidden = t !== 'scan'; $('lib').hidden = t !== 'lib';
+  [['tabSolve', 'solve'], ['tabScan', 'scan'], ['tabLib', 'lib']].forEach(([id, k]) => { $(id).setAttribute('aria-selected', t === k); $(id).tabIndex = t === k ? 0 : -1; });
+  playing = false;
+  if (t === 'solve') ui();
+  if (t === 'lib') renderLib();
+}
+$('tabSolve').onclick = () => setTab('solve');
+$('tabScan').onclick = () => setTab('scan');
+$('tabLib').onclick = () => setTab('lib');
+// Pfeiltasten, Pos1 und Ende wechseln zwischen Reitern bzw. Optionen und wählen sie gleich aus
+function arrowNav(box, sel) {
+  box.addEventListener('keydown', e => {
+    const bs = [...box.querySelectorAll(sel)], i = bs.indexOf(e.target);
+    if (i < 0) return;
+    const j = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: bs.length - 1 }[e.key];
+    if (j === undefined) return;
+    e.preventDefault();
+    const b = bs[(j + bs.length) % bs.length]; b.focus(); b.click();
+  });
+}
+arrowNav(document.querySelector('nav'), '[role=tab]');
+document.querySelectorAll('.seg').forEach(s => arrowNav(s, '[role=radio]'));
+// Optionsgruppe: gewählte Option markieren, nur sie ist per Tab erreichbar
+const setRadio = (sel, m) => document.querySelectorAll(sel).forEach(b => { b.setAttribute('aria-checked', b.dataset.m === m); b.tabIndex = b.dataset.m === m ? 0 : -1; });
+
+/* ---------- Übungsfall ---------- */
+function showPractice() {
+  $('practice').hidden = !practice;
+  if (!practice) return;
+  $('prName').textContent = 'Übungsfall: ' + practice.entry.n;
+  $('prSeq').textContent = practice.seq || '(keine Züge nötig)';
+}
+function practiceStart(entry, train) {
+  if (!window.Patterns || !entry) return;
+  if (train) { $('self').checked = true; try { localStorage.setItem('wuerfel-selbst', '1'); } catch (e) {} }
+  const m = entry.m === 'both' ? method : entry.m, g = Patterns.generate(entry, m);
+  if (!g) return;
+  method = m; practice = { entry, seq: g.seq, st: g.state.join('') };
+  $('quiz').checked = true;
+  compute(g.state.join('')); showPractice(); setTab('solve');
+}
+$('prNew').onclick = () => practice && practiceStart(practice.entry);
+// Training: das unsicherste Pattern der Methode üben, mit Quiz und Selbst drehen
+const weakest = m => Patterns.LEARN.weakest(learn, Patterns.LIB.filter(e => e.m === 'both' || e.m === m));
+$('prTrain').onclick = () => window.Patterns && practiceStart(weakest(method), true);
+// Zurück zum eigenen Würfel; ist der Scan noch unfertig, zeigt die Lösung den Demo-Würfel und der Scan öffnet sich
+function computeOwn() {
+  if (compute(toStr())) return true;
+  compute(Cube.applySeq(Cube.SOLVED_STATE, DEMO).join('')); setTab('scan');
+  return false;
+}
+$('prBack').onclick = () => { practice = null; showPractice(); computeOwn(); };
+
+/* ---------- Pattern-Bibliothek ---------- */
+let libM = null; const libCache = {};
+const seeded = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+function example(e, m) {
+  const key = m + e.id;
+  if (key in libCache) return libCache[key];
+  const g = Patterns.generate(e, m, seeded([...key].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)));
+  if (!g) return (libCache[key] = null);
+  const sol = Cube.solve(g.state, m), bi = sol.blocks.findIndex(B => B.k === 'alg');
+  let s = g.state; const alg = [];
+  for (const x of sol) { if (x.b < bi) s = Cube.applyTok(s, x.t); else if (x.b === bi) alg.push(x.t); }
+  return (libCache[key] = { B: sol.blocks[bi], s, alg: alg.join(' ') });
+}
+function renderLib() {
+  if (!window.Patterns) { $('libList').textContent = 'Die Bibliothek konnte nicht geladen werden.'; return; }
+  libM = libM || method;
+  setRadio('#libSeg button', libM);
+  const list = Patterns.LIB.filter(e => e.m === 'both' || e.m === libM);
+  const top = list.filter(e => Patterns.stage(learn[e.id], e) >= Patterns.maxStage(e)).length;
+  $('libSum').textContent = `Lernstand: ${top} von ${list.length} Pattern sicher.`;
+  // Neu zeichnen bricht eine offene Rückfrage ab, sonst löscht der nächste Klick ohne Nachfrage
+  $('learnReset').textContent = 'Lernstand zurücksetzen'; $('learnReset').dataset.sure = '';
+  $('libList').innerHTML = Cube.METHODS[libM].ph.filter(ph => list.some(e => e.ph === ph)).map(ph => `<h3>${PHASES[ph].n}</h3><div class="cards">` + list.filter(e => e.ph === ph).map(e => {
+    const x = example(e, libM);
+    if (!x) return '';
+    const st = Patterns.stage(learn[e.id], e), mx = Patterns.maxStage(e);
+    const lv = `<p class="lv${st >= mx ? ' top' : ''}" aria-label="Lernstand Stufe ${st} von ${mx}">${[...Array(mx)].map((_, k) => `<i class="${k < st ? 'on' : ''}"></i>`).join('')}<span>${Patterns.STAGES[st]}</span></p>`;
+    return `<div class="card"><svg viewBox="0 0 140 140" role="img" aria-label="Ausgangslage ${e.n}">${miniSVG(x.s, focusMap(x.s, x.B, true))}</svg><div><h4>${e.n}</h4>${lv}<code>${x.alg}</code><p>${x.B.rec}</p>${x.B.mem ? `<p class="m">${x.B.mem}</p>` : ''}</div><button class="btn" data-id="${e.id}">Üben</button></div>`;
+  }).join('') + '</div>').join('');
+}
+$('train').onclick = () => practiceStart(weakest(libM || method), true);
+// Zurücksetzen mit zweitem Klick bestätigen (kein confirm im Sandbox-iframe)
+$('learnReset').onclick = () => {
+  const b = $('learnReset');
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Wirklich zurücksetzen?'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Lernstand zurücksetzen'; }, 4000); return; }
+  b.dataset.sure = ''; learn = {};
+  try { localStorage.removeItem('wuerfel-lernstand'); } catch (e) {}
+  renderLib();
+};
+$('libSeg').onclick = e => { const b = e.target.closest('button'); if (b) { libM = b.dataset.m; renderLib(); } };
+$('libList').onclick = e => { const b = e.target.closest('button[data-id]'); if (b) practiceStart(Patterns.LIB.find(x => x.id === b.dataset.id)); };
+
+/* ---------- Start ---------- */
+const DEMO = "R U2 F' L D2 B R' U F2 D' L2 B' U R2 F D' L' B2 U' R F' D2 L B'";
+function start(d) {
+  let str = d && d.s;
+  if (!str) try { str = localStorage.getItem('wuerfel-scan'); } catch (e) {}
+  // Ein unfertiger Scan bleibt erhalten; nur die Lösung weicht dann auf den Demo-Würfel aus
+  if (!str || !/^[WYGBRO]{54}$/.test(str)) str = Cube.applySeq(Cube.SOLVED_STATE, DEMO).join('');
+  fromStr(str); drawScan();
+  init3d();
+  if (d && d.m) method = d.m;
+  const pe = d && d.p && window.Patterns && Patterns.LIB.find(x => x.id === d.p.id);
+  let ok;
+  if (pe && compute(d.p.st)) { practice = { entry: pe, seq: d.p.seq, st: d.p.st }; $('quiz').checked = true; showPractice(); ok = true; }
+  else ok = compute(str);
+  if (!ok) compute(Cube.applySeq(Cube.SOLVED_STATE, DEMO).join(''));
+  if (d && d.i) jump(d.i);
+  setTab(d && (d.t === 'scan' || d.t === 'lib') ? d.t : ok ? 'solve' : 'scan');
+}
+window.claude?.hot?.snapshot(() => ({ s: toStr(), i: idx, t: tab, m: method, p: practice && { id: practice.entry.id, seq: practice.seq, st: practice.st } }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
