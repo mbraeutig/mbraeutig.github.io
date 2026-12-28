@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0f1a2b"/>
+  <g transform="translate(256 256)">
+    <rect x="-118" y="-150" width="236" height="300" rx="28" fill="#d8ccb0"/>
+    <rect x="-118" y="-158" width="236" height="300" rx="28" fill="#f4ecd8" stroke="#c9a54a" stroke-width="10"/>
+    <text x="0" y="46" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="190" font-weight="700" fill="#9b1c31">T</text>
+    <text x="0" y="112" text-anchor="middle" font-family="Georgia, serif" font-size="44" fill="#9b1c31">◆</text>
+  </g>
+</svg>
