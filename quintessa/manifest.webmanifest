@@ -1,0 +1,19 @@
+{
+  "name": "Quintessa",
+  "short_name": "Quintessa",
+  "description": "Gomoku: fünf in einer Reihe auf dem 15×15-Brett gegen eine KI in drei Stufen, mit Hinweisen, Zugrücknahme, Puzzles und Statistik.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#151c2e",
+  "theme_color": "#1f2a44",
+  "categories": ["games", "board"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
