@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Kaskade – Vier in einer Reihe im Browser: zu zweit an einem Gerät oder gegen eine KI bis zum perfekten Spiel. Läuft auch offline." />
+    <meta name="theme-color" content="#1c2024" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <!-- The stored theme before the first paint; applySettings checks it afterwards. -->
+    <script>
+      try {
+        document.documentElement.dataset.theme = JSON.parse(localStorage.getItem('kaskade.settings')).theme
+      } catch {}
+    </script>
+    <title>Kaskade</title>
+    <script type="module" crossorigin src="./assets/index-CCybjfhg.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CpYzYDN7.css">
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
+</html>
