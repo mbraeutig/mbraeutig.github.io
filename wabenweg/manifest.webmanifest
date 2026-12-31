@@ -1,0 +1,14 @@
+{
+  "name": "Wabenweg",
+  "short_name": "Wabenweg",
+  "description": "Das Verbindungsspiel aus Waben: zu zweit, gegen die KI, mit Rätseln und Akademie.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#101418",
+  "theme_color": "#101418",
+  "categories": ["games", "puzzle"],
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
