@@ -64,6 +64,12 @@ async function store(request, response) {
   const html = await copy.clone().text();
   const page = new URL(request.url);
   page.search = '';
+  // Another page beside the app (praxis.html): only kept. It names none of the app's build files, so the
+  // cleaning below would throw them all out – offline a blank Carry.
+  if (!/\/(?:index\.html)?$/.test(page.pathname)) {
+    await cache.put(page.href, copy);
+    return;
+  }
   await cacheBuildFiles(cache, html, page.href);
   await cache.put(page.href, copy);
   await removeOutdated(cache, html, page.pathname);

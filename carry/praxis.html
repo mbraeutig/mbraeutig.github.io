@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Carry im Alltag</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<script>
+// The Darstellung chosen in Carry's help, like in index.html.
+try {
+  var theme = localStorage.getItem('carry.theme');
+  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+  if (localStorage.getItem('carry.textSize') === 'large') document.documentElement.dataset.textSize = 'large';
+} catch (e) {}
+</script>
+<style>
+/*
+ * Carry – Design-Tokens
+ * Quelle: Mockup „Carry – Tagesansicht" (vormals „Hibi").
+ * Schriften: selbst gehostet, siehe @font-face in styles.css und fonts/OFL.txt.
+ * Dark Mode folgt der Systemeinstellung, in der Hilfe auf Hell oder Dunkel festlegbar.
+ */
+
+:root {
+  /* Flächen */
+  --surface: #F6F4EF;          /* Seitenhintergrund, „Papier" */
+  --surface-raised: #FFFFFF;   /* Eingabefeld, Menüs */
+  --carry-surface: #EFECE4;    /* Carry-Block */
+  --border: #E4E0D6;           /* Trennlinien, Feldrahmen */
+
+  /* Text */
+  --ink: #22211F;              /* Haupttext */
+  --ink-muted: #6E6A62;        /* Sekundärtext, Erledigtes, Platzhalter (≥ 4.5:1 auf --surface) */
+
+  /* Marker */
+  --marker: #8A857C;           /* Strich und Kreis (≥ 3:1 auf --surface) */
+  --marker-done: #B9B4A9;      /* gefüllter Kreis bei Erledigt */
+  --marker-check: #FDFCF9;     /* Haken im gefüllten Kreis */
+
+  /* Akzente */
+  --accent: #2F4A7A;           /* Indigo: Stern, Fokus, Heute-Button */
+  --warn: #B5482A;             /* Orangerot: Alter über Schwelle */
+  --focus-ring: rgba(47, 74, 122, 0.45);
+
+  /* Schrift */
+  --font-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Shippori Mincho', Georgia, 'Times New Roman', serif;
+
+  --text-date: min(34px, 8.2vw); /* Datum im Header; am schmalen Handy etwas kleiner, damit „30. September“ in eine Zeile passt */
+  --text-body: 17px;           /* Zeilentext */
+  --text-meta: 13px;           /* Alter, Hinweise */
+  --text-label: 12px;          /* Überschriften wie „Übertragen" */
+  --text-section: 19px;        /* Abschnitt (Zeile endet mit „:"), in --font-display */
+  --label-tracking: 0.08em;    /* Großbuchstaben-Labels */
+
+  --leading-body: 1.45;
+  --leading-display: 1.2;
+  --weight-regular: 400;
+  --weight-medium: 500;
+
+  /* Maße */
+  --row-min-height: 44px;      /* Touch-Ziel, auch Trefferfläche des Markers */
+  --marker-circle: 17px;
+  --marker-dash-width: 11px;
+  --marker-stroke: 1.5px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 28px;             /* linker Seitenrand Header */
+
+  --radius-md: 12px;           /* Eingabefeld, Heute-Button */
+  --radius-lg: 14px;           /* Carry-Block */
+
+  --input-height: 48px;
+  --page-max-width: 640px;     /* Inhalt am Desktop zentriert */
+  --page-top: 48px;            /* Abstand über dem Kopf (Statusleiste) */
+  --gesture-bar: 34px;         /* Platz unter der unteren Leiste (Gestenleiste am Handy) */
+  /* Aktionsleiste: zwei Reihen Knöpfe, Abstand, Rand oben, Linie (Schritt 85) */
+  --action-bar-height: calc(2 * var(--row-min-height) + var(--space-1) + var(--space-2) + 1px + var(--gesture-bar));
+
+  color-scheme: light dark;
+}
+
+/* Dark: by the system ("Automatisch"), always with "Dunkel", never with "Hell" (help → Darstellung).
+   The two blocks carry the same values; keep them in step. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface: #161614;
+    --surface-raised: #1F1E1B;
+    --carry-surface: #201F1C;
+    --border: #2E2C28;
+
+    --ink: #E9E6DF;
+    --ink-muted: #A39E94;
+
+    --marker: #7D786F;
+    --marker-done: #6F6A62;
+    --marker-check: #161614;
+
+    --accent: #8FA8D6;
+    --warn: #E0795A;
+    --focus-ring: rgba(143, 168, 214, 0.5);
+  }
+}
+
+:root[data-theme="dark"] {
+  --surface: #161614;
+  --surface-raised: #1F1E1B;
+  --carry-surface: #201F1C;
+  --border: #2E2C28;
+
+  --ink: #E9E6DF;
+  --ink-muted: #A39E94;
+
+  --marker: #7D786F;
+  --marker-done: #6F6A62;
+  --marker-check: #161614;
+
+  --accent: #8FA8D6;
+  --warn: #E0795A;
+  --focus-ring: rgba(143, 168, 214, 0.5);
+
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+/* Große Schrift (help → Darstellung, step 89): everything readable grows, the date stays – it is
+   already large. */
+:root[data-text-size="large"] {
+  --text-body: 20px;
+  --text-meta: 15px;
+  --text-label: 14px;
+  --text-section: 22px;
+}
+
+body { max-width: var(--page-max-width); margin: 0 auto; padding: var(--page-top) var(--space-4); background: var(--surface); color: var(--ink);
+  font: var(--text-body)/var(--leading-body) var(--font-body); overflow-wrap: break-word; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: var(--weight-medium); line-height: var(--leading-display); }
+h1 { font-size: var(--text-date); }
+h2 { margin-top: var(--space-6); font-size: 1.5em; }
+h3 { margin-top: var(--space-6); font-size: 1.2em; }
+a { color: var(--accent); }
+ul, ol { padding-left: var(--space-5); }
+li { margin: var(--space-2) 0; }
+code { font-family: inherit; font-weight: var(--weight-medium); }
+pre, blockquote { margin: var(--space-4) 0; padding: var(--space-3) var(--space-4); background: var(--carry-surface); border-radius: var(--radius-md); }
+pre { font: inherit; white-space: pre-wrap; }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 0.85em; hyphens: auto; }
+th, td { padding: var(--space-2) var(--space-2) var(--space-2) 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+hr { border: 0; border-top: 1px solid var(--border); margin: var(--space-6) 0; }
+.back a { display: inline-block; padding: var(--space-3) 0; text-decoration: none; }
+</style>
+</head>
+<body>
+<p class="back"><a href="./">‹ Zurück zu Carry</a></p>
+<h1 id="carry-im-alltag">Carry im Alltag</h1>
+<p><strong>Die Praxis-Anleitung:</strong> wofür und wann du Carry nutzt, an Beispielen aus dem echten Leben. Die Kurzfassung findest du in der App unter <strong>Hilfe</strong> (Taste <strong>?</strong>).</p>
+<blockquote><strong>Stand 2. Januar 2027</strong> – gekürzt auf das, wofür Carry da ist: Aufgaben, Termine, Routinen und Listen.</blockquote>
+<hr>
+<h2 id="inhalt">Inhalt</h2>
+<ol><li><a href="#die-grundregel">Die Grundregel</a></li>
+<li><a href="#drei-gewohnheiten-die-reichen">Drei Gewohnheiten, die reichen</a></li>
+<li><a href="#schnell-erfassen-die-kniffe-auf-einen-blick">Schnell erfassen: die Kniffe auf einen Blick</a></li>
+<li><a href="#gute-einträge-fünf-gewohnheiten">Gute Einträge: fünf Gewohnheiten</a></li>
+<li><a href="#rezepte-für-den-alltag">Rezepte für den Alltag</a></li>
+<li><a href="#ansichten-und-listen">Ansichten und Listen</a></li>
+<li><a href="#themen-starter-set-und-katalog">Themen: Starter-Set und Katalog</a></li>
+<li><a href="#was-du-besser-lässt">Was du besser lässt</a></li>
+<li><a href="#umsteigen-in-zwei-wochen">Umsteigen in zwei Wochen</a></li>
+<li><a href="#ein-tag-mit-carry">Ein Tag mit Carry</a></li></ol>
+<hr>
+<h2 id="die-grundregel">Die Grundregel</h2>
+<p><strong>Erst schreiben, später ordnen. Meistens nie.</strong></p>
+<p>Carry belohnt Tempo: Was im Kopf ist, kommt sofort aufs Papier, ohne Liste, Ordner oder Datum zu wählen. Struktur gibst du nur, wenn sie dir später etwas bringt: ein <code>#thema</code>, damit du es wiederfindest, ein <code>[] </code>, weil es erledigt werden muss, ein Datum vorne, weil es an einen bestimmten Tag gehört.</p>
+<p>Im Zweifel: <strong>einfach schreiben.</strong> Eine Notiz ohne alles ist nie falsch.</p>
+<h3 id="gehört-es-in-carry-drei-fragen">Gehört es in Carry? Drei Fragen</h3>
+<div class="table"><table><thead><tr><th>Frage</th><th>Wohin</th><th>Beispiel</th></tr></thead><tbody><tr><td>Muss ich etwas tun oder irgendwo sein?</td><td><strong>Carry</strong></td><td><code>[] Geschenk für @anna besorgen</code>, <code>15.1. 8:00 Zahnarzt</code></td></tr>
+<tr><td>Ist etwas passiert, das ich behalten will?</td><td>ins Tagebuch</td><td>der Abend im Café, der erste Schnee</td></tr>
+<tr><td>Will ich es später nachschlagen?</td><td>in eine Notiz-App</td><td>Anleitungen, Linksammlungen, Rezepte mit Bild</td></tr></tbody></table></div>
+<p>Streng sein musst du nicht: Was für eine Aufgabe oder einen Termin wichtig ist, darf als Notiz danebenstehen.</p>
+<hr>
+<h2 id="drei-gewohnheiten-die-reichen">Drei Gewohnheiten, die reichen</h2>
+<p>Alle Funktionen sind freiwillig. Diese drei Momente tragen Carry:</p>
+<h3 id="1-morgens-kopf-leeren-2-minuten">1. Morgens: Kopf leeren (2 Minuten)</h3>
+<p>Carry öffnen. Oben im Block <strong>„Übertragen“</strong> steht, was liegen geblieben ist, jeweils mit seinem Alter. Dann alles aufschreiben, was im Kopf herumschwirrt, Zeile für Zeile, Enter, Enter, Enter.</p>
+<pre>[] Paket bei der Post abholen
+[] @anna wegen Samstag zurückrufen
+fr. 10 Uhr Review Release #termin</pre>
+<h3 id="2-abends-ehrlich-aufräumen-2-minuten">2. Abends: ehrlich aufräumen (2 Minuten)</h3>
+<p>Den Übertragen-Block durchgehen. Für jedes offene To-do gibt es vier ehrliche Antworten, dazu eine Ausnahme:</p>
+<div class="table"><table><thead><tr><th>Antwort</th><th>So geht's</th><th>Wann</th></tr></thead><tbody><tr><td><strong>Erledigt</strong></td><td>Kreis links antippen</td><td>du hast es getan (es bleibt bis Mitternacht durchgestrichen stehen)</td></tr>
+<tr><td><strong>Morgen</strong></td><td>⋮ rechts → <strong>Morgen</strong></td><td>es ist wirklich morgen dran, das Alter läuft weiter</td></tr>
+<tr><td><strong>Später</strong></td><td>⋮ rechts → <strong>Morgen</strong>, dann unten in der Pille <strong>Anderer Tag …</strong> und den Tag wählen</td><td>es gehört an einen bestimmten Tag; dort wartet es, das Alter läuft weiter</td></tr>
+<tr><td><strong>Weg</strong></td><td>⋮ rechts → 🗑</td><td>es hat sich erledigt oder war nie wichtig</td></tr>
+<tr><td><em>(Notiz)</em></td><td>⋮ rechts → <strong>Notiz</strong></td><td>es war gar keine Aufgabe, nur ein Gedanke</td></tr></tbody></table></div>
+<p><strong>Orange (ab 7 Tagen) heißt: Entscheide dich.</strong> Ein To-do, das zum dritten Mal auf „Morgen“ wandert, will entweder heute erledigt oder gelöscht werden.</p>
+<h3 id="3-sonntags-wochenrückblick-5-minuten">3. Sonntags: Wochenrückblick (5 Minuten)</h3>
+<ol><li>Suche <strong><code>is:offen</code></strong>: alles Liegengebliebene aller Tage. Direkt dort abhaken, auf „Morgen“ schieben oder löschen, ohne zwischen den Tagen zu springen. Willst du sehen, was an dem Tag sonst war, tipp den Treffer an – <strong>Zurück</strong> bringt dich wieder in die Liste der Treffer.</li>
+<li>Suche <strong><code>is:woche</code></strong>: wie die Woche war – To-dos und Notizen von Montag bis heute. Was du alles <strong>geschafft</strong> hast, auch Übertragenes aus früheren Wochen, zeigt <code>is:woche is:erledigt</code>.</li>
+<li>Suche <strong><code>is:bald</code></strong>: was kommende Woche ansteht, das Nächste oben.</li>
+<li><strong>Export</strong> (Hilfe → „Deine Daten“, oder „Jetzt exportieren“, wenn Heute daran erinnert): Auf dem Handy öffnet sich das Teilen-Menü – die Datei in Drive, per Mail an dich selbst oder per Quick Share auf den PC. Danach ist auch die Sicherungs-Erinnerung weg.</li></ol>
+<p><strong>Ab und zu</strong> ein Blick auf die Richtung: Stimmt die Reihenfolge in der Liste „Fokus“ noch (<a href="#listen-packliste-rezept-irgendwann">Listen</a>)? Und tipp einen Chip wie <code>#sport</code> an: Die Wochenreihe zeigt, ob die Gewohnheit trägt.</p>
+<hr>
+<h2 id="schnell-erfassen-die-kniffe-auf-einen-blick">Schnell erfassen: die Kniffe auf einen Blick</h2>
+<p>Alles kommt <strong>ganz vorne</strong> in den Text und ist freiwillig:</p>
+<div class="table"><table><thead><tr><th>Du willst …</th><th>Du tippst</th><th>Es entsteht</th></tr></thead><tbody><tr><td>eine Notiz</td><td><code>Neue Kollegin im Team Backend</code></td><td>Notiz auf dem angezeigten Tag</td></tr>
+<tr><td>ein To-do</td><td><code>[] Testplan an @chef schicken</code></td><td>offenes To-do</td></tr>
+<tr><td>einen anderen Tag</td><td><code>15.10. 19:30 Elternabend</code></td><td>Notiz am 15.10., du bleibst, wo du bist</td></tr>
+<tr><td>relativ zu heute</td><td><code>morgen …</code>, <code>übermorgen …</code>, <code>fr. …</code>, <code>Freitag …</code></td><td>der nächste solche Tag</td></tr>
+<tr><td>mehrere Tage</td><td><code>3.-5.11. Schulung #arbeit</code></td><td>dieselbe Zeile an jedem der drei Tage</td></tr>
+<tr><td>beides</td><td><code>[] fr. Reifen wechseln</code> oder <code>fr. [] Reifen wechseln</code></td><td>To-do am nächsten Freitag</td></tr>
+<tr><td>etwas Wiederkehrendes</td><td><code>[] Müll raus #wöchentlich</code></td><td>beim Abhaken entsteht das nächste</td></tr>
+<tr><td>es wiederfinden</td><td><code>#garten</code>, <code>@anna</code> irgendwo im Text</td><td>über die Suche und ihre Chips</td></tr>
+<tr><td>eine Gruppe</td><td><code>Urlaub vorbereiten:</code>, dann <code>&gt; [] Pass</code>, <code>&gt; [] Adapter</code></td><td>Abschnitt mit eingerückten To-dos und „0/2&quot;</td></tr></tbody></table></div>
+<p><strong>Merkhilfe:</strong> Kurzformen immer mit Punkt, wie beim Datum: <code>15.10.</code>, <code>fr.</code>. Ohne Punkt bleibt es normaler Text („So schön heute“).</p>
+<p><strong>Aus anderen Apps (Android):</strong> In YouTube, im Browser, in Maps oder WhatsApp auf <strong>Teilen → Carry</strong> tippen. Titel und Link stehen im Eingabefeld, du schreibst noch <code>[] </code> davor oder <code> #klettern</code> dahinter, dann Enter.</p>
+<p><strong>Unterbrochen?</strong> Halb Getipptes bleibt im Feld stehen – kurz etwas nachschlagen, in die Listen schauen oder die App wechseln, dann weiterschreiben.</p>
+<p><strong>Am Desktop:</strong> <strong>Strg+K</strong> springt ins Eingabefeld, von überall. <strong>Umschalt+Enter</strong> macht einen Zeilenumbruch im Eintrag.</p>
+<hr>
+<h2 id="gute-einträge-fünf-gewohnheiten">Gute Einträge: fünf Gewohnheiten</h2>
+<p>Kleine Gewohnheiten beim Schreiben bringen mehr als jede neue Funktion.</p>
+<div class="table"><table><thead><tr><th></th><th>Statt …</th><th>… lieber</th></tr></thead><tbody><tr><td><strong>1. Vorlagen ausfüllen</strong></td><td><code>Fokus heute: … #täglich</code> steht jeden Tag da – leer</td><td>die Antwort <strong>direkt in die heutige Zeile</strong>: <code>Fokus heute: Steuerunterlagen #täglich</code>. Die Kopie für morgen bleibt leer (<a href="#täglich-wiederkehrend">Täglich wiederkehrend</a>)</td></tr>
+<tr><td><strong>2. Warten, nicht täglich notieren</strong></td><td>drei Tage hintereinander <code>@handwerker hat sich noch nicht gemeldet</code></td><td><strong>ein</strong> Eintrag <code>#wartet @handwerker Rückmeldung zum Angebot</code> und die gemerkte Suche <code>#wartet</code>; meldet sie sich, löschst du ihn (<a href="#menschen-was-will-ich-mit-wem-klären">Menschen</a>)</td></tr>
+<tr><td><strong>3. Nur To-dos, die zu tun sind</strong></td><td><code>[] Server-Ausfall war heute</code> – anlegen, abhaken</td><td>was <strong>schon passiert ist</strong>, als Notiz: <code>Server-Ausfall behoben #arbeit</code>. So bleibt <code>is:erledigt</code> dein ehrlicher Tätigkeitsbericht</td></tr>
+<tr><td><strong>4. Termine mit Uhrzeit vorne</strong></td><td><code>[] #termin Zahnarzt 14:45 Uhr</code> und <code>Yoga 20 Uhr</code> mal so, mal so</td><td>als <strong>Notiz</strong>, die Uhrzeit <strong>zuerst</strong>: <code>14:45 Zahnarzt #termin #gesundheit</code>. Der Tag liest sich wie ein Kalender; mit ↑/↓ bringst du die Termine in Reihenfolge. Muss vorher etwas erledigt werden, ist das ein eigenes To-do (<a href="#termine-und-geburtstage">Termine</a>)</td></tr>
+<tr><td><strong>5. Vorbereitung als Abschnitt</strong></td><td>drei einzelne To-dos vor der Reise, verstreut</td><td>ein <strong>Abschnitt</strong> am Tag davor, mit Fortschritt: <code>Messe vorbereiten:</code> · <code>&gt; [] Ticket ausdrucken</code> · <code>&gt; [] Fragen notieren</code> · <code>&gt; [] Bahn 8:20</code> – rechts „0/3&quot; (<a href="#gruppen-meeting-urlaub-kleines-projekt">Gruppen</a>)</td></tr></tbody></table></div>
+<p><strong>Faustregel:</strong> Was <strong>passiert ist</strong> → Notiz. Was <strong>zu tun ist</strong> → <code>[]</code>. <strong>Worum</strong> es geht → <code>#thema</code> oder <code>@person</code>. Was an <strong>einem Tag zusammengehört</strong> → <code>Abschnitt:</code> mit <code>&gt; </code>. Ein Fakt, der <strong>bleiben</strong> soll → 📌 anheften. Was eine <strong>eigene Ordnung</strong> hat → Liste.</p>
+<p><strong>Wo ein Abschnitt nicht hilft:</strong> Er ordnet nur seinen Tag – in Suche, Themenansicht und Übertragen steht alles flach. Was über viele Tage zusammengehört, hält ein Thema wie <code>#bad</code> besser zusammen. Der Einkaufszettel ist eine <a href="#einkaufen">Liste</a>; ein Abschnitt <code>Grillabend Samstag:</code> passt nur für <strong>einen</strong> Einkauf.</p>
+<hr>
+<h2 id="rezepte-für-den-alltag">Rezepte für den Alltag</h2>
+<p>Jedes Rezept folgt demselben Muster: <strong>Situation → was du tippst → wie du es wiederfindest.</strong></p>
+<h3 id="termine-und-geburtstage">Termine und Geburtstage</h3>
+<p>Ein Termin ist eine Notiz an seinem Tag. Kein Kalender, kein Formular.</p>
+<pre>15.10. 19:30 Elternabend, Raum 2.14 #termin
+3.11. 14 Uhr Zahnarzt #termin
+12.5. @anna Geburtstag #jährlich</pre>
+<ul><li><strong>Was kommt?</strong> <code>is:bald</code> zeigt alles ab morgen, das Nächste oben. <code>is:bald #termin</code> zeigt nur die Termine.</li>
+<li><strong>Geburtstage</strong> mit <code>#jährlich</code> trägst du einmal ein, danach erscheinen sie jedes Jahr von selbst.</li>
+<li><strong>Zum Gratulieren:</strong> <code>[] @anna gratulieren #jährlich</code> als To-do bleibt stehen, bis du es wirklich getan hast.</li>
+<li><strong>Grenze:</strong> Carry klingelt nicht. Für Wichtiges zusätzlich den Wecker oder Kalender nutzen.</li>
+<li><strong>Mehrtägiges</strong> – Urlaub, Schulung, Messe, Dienstreise – mit einem Zeitraum vorne: <code>18.12.-4.1. Urlaub #urlaub</code> steht an allen 18 Tagen, <code>3.-5.11. Schulung Kubernetes #arbeit</code> an dreien. Jeder Tag zeigt so beim Durchblättern, was los ist. <code>is:bald #urlaub</code> zählt die Tage bis dahin. Ein Fehlgriff? Rückgängig nimmt alle auf einmal zurück. Wechselt etwas an einem Tag (Messe endet früher), änderst oder löschst du nur diesen.</li>
+<li><strong>Keine Monatsansicht:</strong> „Wann habe ich Urlaub?“ beantwortet die Suche, kein Kalenderbild. Feiertage samt Ostern kommen jedes Jahr als <a href="#vorlagen-feiertage-brückentage-challenge">Vorlage</a>.</li></ul>
+<h3 id="menschen-was-will-ich-mit-wem-klären">Menschen: Was will ich mit wem klären?</h3>
+<pre>[] @anna nach dem Rezept vom Linsencurry fragen
+[] @anna Buch zurückgeben
+15.10. @anna Geburtstag #jährlich
+Geschenkidee @anna: Hörbuch-Abo #geschenk
+#wartet @handwerker Angebot Bad, zweite Firma</pre>
+<ul><li><strong>Vor dem Treffen oder Telefonat:</strong> Lupe, Chip <code>@anna</code> antippen. Oben steht, was angeheftet und was offen ist, dann was kommt. Nach dem Gespräch direkt dort abhaken. Nur das Offene zeigt <code>@anna is:offen</code>.</li>
+<li><strong>Im Gespräch mitschreiben:</strong> in dieser Ansicht unten ins Feld tippen. <code>[] Buch zurückgeben</code> landet auf heute, und Carry hängt <code>@anna</code> von selbst an.</li>
+<li><strong>Steckbrief:</strong> Fakten wie <code>@anna liebt Schokolade, keine Nüsse</code> in der Suche auswählen → 📌 <strong>Anheften</strong>. Sie stehen dann immer ganz oben.</li>
+<li><strong>Vor dem Geburtstag:</strong> <code>#geschenk @anna</code>.</li>
+<li><strong>Wer schuldet mir was?</strong> <code>#wartet</code> zeigt alles, wo der Ball beim anderen liegt.</li></ul>
+<h3 id="hobby-mit-plan-klettertouren">Hobby mit Plan: Klettertouren</h3>
+<p>Eine geplante Tour ist ein <strong>To-do an ihrem Tag</strong>; abgehakt heißt sie „gemacht“.</p>
+<pre>14.10. [] Arco: Placche di Baone mit @ben #klettern #arco
+[] @ben Termin für Arco bestätigen #klettern</pre>
+<div class="table"><table><thead><tr><th>Frage</th><th>Antwort in Carry</th></tr></thead><tbody><tr><td>Welche Touren stehen an?</td><td><code>is:bald #klettern</code> – die nächste zuerst</td></tr>
+<tr><td>Was habe ich gemacht?</td><td><code>is:erledigt #klettern</code> – mit Datum</td></tr>
+<tr><td>Was ist mit Ben geplant?</td><td><code>@ben #klettern</code> – eine Themenansicht für beide Etiketten; was du dort unten schreibst, bekommt beide von selbst</td></tr>
+<tr><td>Tour ausgefallen?</td><td>Sie wandert in „Übertragen“: löschen oder mit „Morgen“ → „Anderer Tag …“ neu planen</td></tr></tbody></table></div>
+<p><strong>Wunschtouren ohne Datum</strong> kommen in eine Liste „Wunschtouren“ (<a href="#listen-packliste-rezept-irgendwann">Listen</a>) – als To-do am Tag würden sie täglich mitwandern. Topos und Gebietswissen gehören in eine Notiz-App.</p>
+<h3 id="gruppen-meeting-urlaub-kleines-projekt">Gruppen: Meeting, Urlaub, kleines Projekt</h3>
+<p>Was zusammengehört, steht zusammen – ohne Liste, ohne eigene Seite. Erst die Überschrift mit Doppelpunkt, dann die Punkte mit <code>&gt; </code> davor:</p>
+<pre>Team-Meeting:
+&gt; Release verschiebt sich auf KW 43 #arbeit
+&gt; [] Testplan an @chef schicken
+Urlaub Gardasee vorbereiten:
+&gt; [] Pass
+&gt; [] Adapter
+&gt; [] @anna Schlüssel für die Blumen geben</pre>
+<ul><li><strong>Der Abschnitt</strong> („Team-Meeting:&quot;) steht in der Schrift des Datums; rechts zeigt er, wie weit die Gruppe ist – „0/1&quot; beim Meeting, „1/3&quot; beim Urlaub, sobald der Pass abgehakt ist; bei allen erledigt in Blau.</li>
+<li><strong>Weiterschreiben in der Gruppe:</strong> in der letzten eingerückten Zeile Enter – die neue ist wieder eingerückt und von derselben Art. Steht darüber eine Notiz und du willst ein To-do: <code>[]</code> vorne tippen, wie im Eingabefeld.</li>
+<li><strong>Ein To-do als Kopf</strong> geht genauso: <code>[] Bad fertig machen #bad</code>, darunter <code>&gt; [] Silikonfuge</code>, <code>&gt; [] Spiegel aufhängen</code> – der Kopf zeigt „0/2&quot;.</li>
+<li><strong>Was liegen bleibt,</strong> wandert wie immer in „Übertragen&quot; – dort flach, ohne Gruppe. Die Gruppe ist ein Blatt auf einem Tag, kein Projektplan.</li>
+<li><strong>Grenze:</strong> eine Stufe und ein Tag. Für Rezepte und Packlisten, die du immer wieder brauchst, gibt es <a href="#listen-packliste-rezept-irgendwann">Listen</a> – dort gehen Gruppen, Abschnitte und Fortschritt genauso.</li></ul>
+<h3 id="einkaufen">Einkaufen</h3>
+<p>Eine Liste „Einkauf“ (oben <strong>Listen</strong> → „Neue Liste …“):</p>
+<pre>[] Milch
+Brot
+Eier
+Apotheke:
+&gt; Pflaster</pre>
+<ul><li><strong>Einmal <code>[]</code> genügt:</strong> Danach wird alles, was du unten eintippst, auch ein To-do. <code>Apotheke:</code> wird eine Überschrift.</li>
+<li><strong>Aufschreiben, wann immer es dir einfällt:</strong> <strong>Listen</strong> → <strong>Einkauf</strong>. Steht es schon auf Heute, schiebst du es mit ⋮ → <strong>Liste</strong> hinein.</li>
+<li><strong>Im Laden:</strong> abhaken im Gehen, mit dem Daumen. Das Abgehakte bleibt durchgestrichen stehen – ein Fehltipp fällt sofort auf, ✓ antippen öffnet es wieder.</li>
+<li><strong>Danach:</strong> am Ende der Liste <strong>„4 Erledigte entfernen“</strong>. Was es nicht gab, bleibt für das nächste Mal stehen. Ist die Liste leer, braucht der erste Eintrag wieder <code>[]</code>; das Feld erinnert daran.</li>
+<li><strong>Immer dasselbe?</strong> Für den Wocheneinkauf eine zweite Liste, die du nicht leerst, sondern mit <strong>„Alle wieder öffnen“</strong> neu startest.</li>
+<li><strong>Umstieg von <code>#einkauf</code>:</strong> Offenes mit ⋮ → <strong>Liste</strong> in „Einkauf“ schieben, dann die gemerkte Suche <code>#einkauf is:offen</code> löschen.</li></ul>
+<h3 id="haushalt-und-wiederkehrendes">Haushalt und Wiederkehrendes</h3>
+<pre>[] Müll raus #wöchentlich
+[] Miete prüfen #monatlich
+[] Rauchmelder testen #jährlich</pre>
+<ul><li>Beim <strong>Abhaken</strong> entsteht das nächste Vorkommen, im Rhythmus des ursprünglichen Tages: Müll vom Dienstag, am Donnerstag erledigt, kommt wieder am Dienstag.</li>
+<li><strong>Serie beenden:</strong> das nächste Vorkommen löschen.</li>
+<li>Monatliches am besten auf den 1. bis 28. legen.</li></ul>
+<h3 id="täglich-wiederkehrend">Täglich wiederkehrend</h3>
+<p><code>#täglich</code> legt immer genau ein nächstes Vorkommen an – als To-do beim Abhaken, als Notiz, sobald ihr Tag erreicht ist.</p>
+<p><strong>Als To-do – abhaken, dann kommt das nächste:</strong></p>
+<pre>[] Tablette morgens #täglich
+[] 10 Liegestütze #liegestütze #täglich
+[] Katze füttern #täglich
+[] Posteingang auf null #täglich</pre>
+<p>Verpasst du einen Tag, bleibt das To-do ehrlich im Übertragen-Block stehen, mit Alter – es stapelt sich aber nicht, es gibt immer nur eins.</p>
+<p><strong>Als Notiz – steht jeden Tag einfach da:</strong></p>
+<pre>Fokus heute: … #täglich
+Handy um 22 Uhr weglegen #täglich</pre>
+<ul><li><strong>Vorlage zum Ausfüllen:</strong> Die Kopie für morgen entsteht schon morgens, sobald der heutige Tag erreicht ist. Was du danach in die heutige Zeile schreibst (<code>Fokus heute: Steuerunterlagen</code>), landet nicht in der Kopie – morgen steht wieder die leere Zeile da.</li>
+<li><strong>Hält die Gewohnheit?</strong> Ein Etikett dazu (<code>#liegestütze</code>), und der Chip zeigt alle Tage. Die <strong>Wochenreihe</strong> unter der Zählzeile zeigt das letzte halbe Jahr als 26 Punkte – kräftige Wochen, Lücken im Urlaub.</li>
+<li><strong>Maß halten:</strong> zwei, drei tägliche Einträge sind angenehm, zehn sind Lärm. Vieles passt besser zu <code>#wöchentlich</code> (Müll, Pflanzen im Winter, Wochenplan).</li></ul>
+<h3 id="routinen-was-im-takt-zusammengehört">Routinen: was im Takt zusammengehört</h3>
+<p>Ein Abschnitt mit Rhythmus ist eine Routine – an ihrem nächsten Tag steht sie wieder da, so, wie du sie zuletzt hattest. Erledigtes bleibt am alten Tag als kleine Done-Liste, Offenes zieht mit.</p>
+<pre>Morgenroutine #täglich:
+&gt; [] 2 Glas Wasser 💧
+&gt; [] Bett machen
+&gt; [] Qi Gong ☯
+&gt; [] Meditieren 🧘</pre>
+<pre>Wochenputz: #wöchentlich
+&gt; [] Bad
+&gt; [] Staubsaugen
+&gt; [] Bettwäsche wechseln
+&gt; [] Pflanzen gießen 🪴</pre>
+<ul><li><strong>Eine Routine passt auf einen Blick:</strong> drei bis fünf Punkte. Lange Routinen werden nach ein paar Wochen nicht mehr angeschaut.</li>
+<li><strong>Ändern, wo du gerade bist:</strong> Punkt dazu, umformulieren, löschen – in der Routine von heute. Morgen kommt sie so.</li>
+<li><strong>Wochenroutine nachholen:</strong> Was samstags offen bleibt, steht unter der Woche ehrlich im Übertragen-Block; nächsten Samstag zieht es in die neue Routine.</li>
+<li><strong>Mit Etikett:</strong> <code>Wochenstart #wöchentlich #arbeit:</code> – die Themenansicht <code>#arbeit</code> zeigt, an welchen Montagen du geplant hast. Das Etikett gilt nur für den Kopf, nicht für die Punkte.</li>
+<li><strong>Doppelpunkt vor oder hinter den Etiketten:</strong> <code>Morgenroutine #täglich:</code> und <code>Morgenroutine: #täglich</code> gehen beide – nur Text darf nach dem Doppelpunkt nicht mehr kommen.</li>
+<li><strong>Was keine Routine ist:</strong> Was mahnen soll (Tablette), bleibt einzeln <code>[] Tablette #täglich</code>; Zeilen zum Ausfüllen bleiben wiederkehrende Notizen; eine Checkliste bei Bedarf (Packliste) wird eine <a href="#listen-packliste-rezept-irgendwann">Liste</a>. Merksatz: <em>Mahnen → einzeln. Gehört dazu → Routine. Bei Bedarf → Liste. Ausfüllen → Notiz.</em></li>
+<li><strong>Beenden:</strong> den Kopf löschen.</li></ul>
+<h3 id="ideen-katalog-wiederholungen">Ideen-Katalog: Wiederholungen</h3>
+<p><strong><code>#werktags</code></strong> (Montag bis Freitag – das Wochenende bleibt frei)</p>
+<div class="table"><table><thead><tr><th>Idee</th><th>Beispiel</th></tr></thead><tbody><tr><td>Arbeitsroutine</td><td><code>[] Zeiterfassung #werktags #arbeit</code>, <code>[] Posteingang auf null #werktags</code></td></tr>
+<tr><td>Feste Termine</td><td><code>Stand-up 9:30 #werktags #arbeit</code> – als Notiz steht er jeden Arbeitstag da</td></tr>
+<tr><td>Feierabend-Ritual</td><td><code>[] Morgen vorbereiten: drei Punkte notieren #werktags</code></td></tr></tbody></table></div>
+<p>Feiertage kennt Carry nicht: Fällt der Eintrag aus, abhaken statt löschen.</p>
+<p><strong><code>#wöchentlich</code></strong></p>
+<div class="table"><table><thead><tr><th>Idee</th><th>Beispiel</th></tr></thead><tbody><tr><td>Wochenrückblick als Ritual</td><td><code>[] Sonntag: is:offen aufräumen, Export machen #wöchentlich</code> – Backup gleich mit</td></tr>
+<tr><td>Menschen pflegen</td><td><code>[] @papa anrufen #wöchentlich</code> – die Themenansicht zeigt, wann ihr zuletzt gesprochen habt</td></tr>
+<tr><td>Haushalt</td><td><code>[] Bettwäsche wechseln #wöchentlich</code>, <code>[] Pflanzen gießen #wöchentlich</code></td></tr>
+<tr><td>Familie</td><td><code>[] Taschengeld @mia #wöchentlich</code></td></tr>
+<tr><td>Feste Termine</td><td><code>Yoga II #woechentlich</code>, <code>Chorprobe 19 Uhr #wöchentlich</code></td></tr></tbody></table></div>
+<p><strong><code>#zweiwöchentlich</code></strong></p>
+<div class="table"><table><thead><tr><th>Idee</th><th>Beispiel</th></tr></thead><tbody><tr><td>Abfuhr</td><td><code>13.10. [] Mülltonne raus #zweiwöchentlich</code>, <code>Gelber Sack #zweiwöchentlich</code> – einmal auf den richtigen Abfuhrtag legen; der Takt bleibt, auch wenn du erst später abhakst</td></tr>
+<tr><td>Haushalt</td><td><code>[] Pflanzen düngen #zweiwöchentlich</code>, <code>[] Handtücher waschen #zweiwöchentlich</code></td></tr>
+<tr><td>Feste Termine im Zwei-Wochen-Takt</td><td><code>Putzhilfe kommt #zweiwöchentlich</code>, <code>Stammtisch @paul #zweiwöchentlich</code></td></tr></tbody></table></div>
+<p><strong><code>#monatlich</code></strong></p>
+<div class="table"><table><thead><tr><th>Idee</th><th>Beispiel</th></tr></thead><tbody><tr><td>Zählerstände als Messreihe</td><td><code>[] Strom ablesen #strom #monatlich</code> – den Wert dazuschreiben, der Chip <code>#strom</code> zeigt den Verlauf</td></tr>
+<tr><td>Geld</td><td><code>[] Miete prüfen #monatlich</code>, <code>[] Abos durchgehen #monatlich</code>, <code>[] Kontoauszüge ablegen #monatlich</code></td></tr>
+<tr><td>Pflege</td><td><code>[] Kaffeemaschine entkalken #monatlich</code>, <code>[] Zeckenmittel #hund #monatlich</code></td></tr>
+<tr><td>Selbstfürsorge</td><td><code>[] Haare schneiden lassen #monatlich</code></td></tr></tbody></table></div>
+<p><strong><code>#jährlich</code></strong></p>
+<div class="table"><table><thead><tr><th>Idee</th><th>Beispiel</th></tr></thead><tbody><tr><td>Geburtstage mit Vorlauf</td><td>zwei Einträge: <code>15.10. @anna Geburtstag #jährlich</code> und <code>8.10. [] Geschenk für @anna besorgen #jährlich</code> – eine Woche vorher</td></tr>
+<tr><td>Kündigungsfristen</td><td><code>15.11. [] Kfz-Versicherung vergleichen, Frist 30.11. #jährlich</code></td></tr>
+<tr><td>Halbjährlich per Trick</td><td>zwei Jahreseinträge: <code>1.4. [] Sommerreifen #auto #jährlich</code> und <code>15.10. [] Winterreifen #auto #jährlich</code></td></tr>
+<tr><td>Haus</td><td><code>[] Rauchmelder testen #jährlich</code>, <code>[] Heizung warten lassen #jährlich</code></td></tr>
+<tr><td>Gesundheit</td><td><code>[] Zahnarzt-Kontrolle ausmachen #jährlich</code>, <code>[] Vorsorge #jährlich</code></td></tr>
+<tr><td>Garten im Jahreslauf</td><td><code>1.3. [] Rosen schneiden #garten #jährlich</code>, <code>1.10. [] Tulpenzwiebeln setzen #garten #jährlich</code></td></tr>
+<tr><td>Papierkram</td><td><code>1.3. [] Steuererklärung anfangen #steuer #jährlich</code></td></tr></tbody></table></div>
+<p><strong>Kniffe, die sich durch alles ziehen:</strong></p>
+<ul><li><strong>Fällt einmal aus</strong> (Urlaub, keine Abfuhr diese Woche): abhaken statt löschen. Löschen beendet die Serie – Carry sagt dann „#wöchentlich beendet&quot;, und Rückgängig holt sie zurück.</li>
+<li><strong>Einmal verlegt</strong> (Abfuhr wegen Feiertag am Mittwoch statt Dienstag): den Eintrag nicht verschieben, sondern einfach am Mittwoch abhaken. Er steht dann ehrlich mit „1 Tag&quot; im Übertragen-Block, und das nächste Mal kommt wieder dienstags. Verschiebst du ihn dagegen auf Mittwoch, wiederholt er sich ab dann mittwochs.</li>
+<li><strong>Vorbereitung als eigener Eintrag:</strong> Termin und „vorher erledigen&quot; sind zwei Einträge mit eigenem Datum, beide wiederkehrend – Carry klingelt nicht, aber es steht rechtzeitig da.</li>
+<li><strong>Messreihen:</strong> jeder regelmäßige Wert (Strom, Gewicht, Kilometerstand) plus Etikett; der Chip zeigt den Verlauf mit Datum.</li></ul>
+<p><strong>Was nicht geht – und der Ausweg:</strong></p>
+<ul><li><strong>Alle zwei Jahre</strong> (TÜV) gibt es nicht. Ausweg: nach dem Erledigen das nächste Mal mit Datum vorne neu eintragen, z. B. <code>[] 1.9.28 TÜV #auto</code>.</li>
+<li><strong>Monatlich am 29. bis 31.</strong> rutscht im Februar auf den letzten Tag und bleibt dann dort – Monatliches lieber auf den 1. bis 28. legen.</li></ul>
+<h3 id="gesundheit-und-messreihen">Gesundheit und Messreihen</h3>
+<pre>#gewicht 78,4
+#blutdruck 128/82 morgens
+#kopfweh stark, nach Bildschirmtag
+[] Tablette #täglich</pre>
+<ul><li><strong>Beim Arzttermin:</strong> <code>#kopfweh</code> zeigt, wann und wie oft. Das ist ehrlicher als die Erinnerung.</li>
+<li><strong>Verlauf:</strong> Die Suche nach <code>#gewicht</code> listet die Werte mit Datum, neueste zuerst.</li></ul>
+<h3 id="arbeit">Arbeit</h3>
+<pre>Release verschiebt sich auf KW 43 #arbeit
+[] Testplan an @chef schicken #arbeit
+Server-Ausfall behoben #arbeit
+3.-5.11. Schulung Kubernetes, Raum 4 #arbeit</pre>
+<ul><li><strong>Die Done-Liste:</strong> Auch Ungeplantes aufschreiben, auch nachträglich. Abends zeigt die Tagesseite, was du geschafft hast, nicht nur, was auf der Liste stand.</li>
+<li><strong>Wochenbericht oder Mitarbeitergespräch:</strong> <code>is:erledigt #arbeit</code> zeigt, was du erledigt hast, neueste zuerst.</li>
+<li><strong>Entscheidungen festhalten:</strong> <code>#entscheidung Feature X verschoben, weil …</code>. In einem halben Jahr weißt du noch, warum.</li></ul>
+<h3 id="ideen-und-links">Ideen und Links</h3>
+<pre>#idee App für Werkzeugverleih
+mo. [] #idee Werkzeugverleih nüchtern prüfen</pre>
+<ul><li><strong>Ideen liegen lassen, aber nicht vergessen:</strong> die Idee heute als Notiz, dazu die <strong>Wiedervorlage</strong> als To-do an einem späteren Tag. Am Montag steht sie auf Heute; dann weiter, verwerfen oder mit ★ behalten. Der Chip <code>#idee</code> zeigt beides zusammen.</li>
+<li><strong>Link für später:</strong> in YouTube oder im Browser <strong>Teilen → Carry</strong>, <code>[] </code> davor, <code>#thema</code> dahinter, Enter. Zum Öffnen auswählen und <strong>↗</strong> antippen. Sammlungen gehören in eine Notiz-App.</li>
+<li><strong>Wiederfinden:</strong> ★ für das, was du sicher noch einmal brauchst – <code>is:stern</code> zeigt alles davon.</li></ul>
+<h3 id="auto-haus-verträge">Auto, Haus, Verträge</h3>
+<pre>Ölwechsel bei 85.000 km #auto
+#tanken 52 l, 89 €, 85.420 km
+Heizung entlüftet, Ventil 3 klemmt #haus</pre>
+<ul><li><code>#auto</code> wird zum Serviceheft mit Datum, <code>#haus</code> zur Chronik, wann was gemacht wurde.</li>
+<li><strong>Zugangsdaten:</strong> höchstens ein Hinweis (<code>PUK → im Passwort-Manager unter „Telekom“</code>), nie das Passwort selbst.</li></ul>
+<h3 id="vorlagen-feiertage-brückentage-challenge">Vorlagen: Feiertage, Brückentage, Challenge</h3>
+<p>Eine Vorlage ist eine gewöhnliche Carry-Datei, die du zu deinen Einträgen <strong>dazulädst</strong> – nichts wird überschrieben. Fertig liegen bereit (Baden-Württemberg):</p>
+<div class="table"><table><thead><tr><th>Vorlage</th><th>Was kommt dazu</th></tr></thead><tbody><tr><td><a href="https://mbraeutig.github.io/carry/vorlagen/feiertage-2027-bw.json">Feiertage 2027</a></td><td>zwölf Notizen auf ihren Tagen, z. B. <code>#feiertag Ostermontag</code> am 29.3. – auch die beweglichen</td></tr>
+<tr><td><a href="https://mbraeutig.github.io/carry/vorlagen/brueckentage-2027-bw.json">Brückentage 2027</a></td><td><code>#brückentag Christi Himmelfahrt</code> am Fr 7.5., <code>#brückentag Fronleichnam</code> am Fr 28.5.</td></tr>
+<tr><td><a href="https://mbraeutig.github.io/carry/vorlagen/100-tage-liegestuetze.json">100 Tage Liegestütze</a></td><td>eine Liste <code>100 Tage Liegestütze #challenge</code> mit <code>Tag 1</code> … <code>Tag 100</code> zum Abhaken</td></tr></tbody></table></div>
+<ul><li><strong>So geht's am Handy:</strong> den Link <strong>lange drücken</strong> → <em>„Link herunterladen“</em> → in Carry <strong>Hilfe → Import</strong> → die Datei aus „Downloads“ → <strong>Ergänzen</strong>. Carry meldet <em>„12 neu, 0 schon vorhanden“</em>; zweimal geladen ändert nichts. Gleich danach holt <strong>Rückgängig</strong> alles zurück.</li>
+<li><strong>Danach:</strong> <code>#feiertag</code> in der Suche zeigt die kommenden Feiertage unter „Kommt“, <code>#brückentag</code> die Tage, an denen sich Urlaub lohnt – am besten gleich als Ansicht merken und im Januar Urlaub einreichen.</li>
+<li><strong>Challenge als Liste:</strong> Eine Liste hat kein Datum – du fängst an, wann du willst, und hakst Tag für Tag ab; die Übersicht zeigt, wie weit du bist. Wer jeden Morgen erinnert werden will, legt dazu <code>[] Liegestütze #täglich #challenge</code> an den Tag. Aufgegeben oder geschafft: Liste löschen, alles ist weg.</li>
+<li><strong>Feiertage ohne <code>#jährlich</code>:</strong> Jedes Jahr kommt eine neue Datei. Trägst du einen Feiertag selbst mit <code>#jährlich</code> ein, ist es ein anderer Text – er stünde dann doppelt da.</li>
+<li><strong>Eigene Vorlagen:</strong> Jedes Backup ist auch eine Vorlage. Eine Packliste auf einem zweiten Gerät (oder in einem zweiten Browser) anlegen, exportieren, am Hauptgerät ergänzen – eine Liste gleichen Namens wird zusammengeführt.</li></ul>
+<hr>
+<h2 id="ansichten-und-listen">Ansichten und Listen</h2>
+<p>Für vieles ist eine <strong>gemerkte Suche</strong> die bessere Liste, weil sie sich von selbst aktualisiert. Suche eingeben, <strong>Lesezeichen</strong> daneben antippen, fertig: Sie erscheint als Chip unter dem Suchfeld.</p>
+<p><strong>Sechs Ansichten für den Start:</strong></p>
+<div class="table"><table><thead><tr><th>Ansicht</th><th>Ersetzt</th></tr></thead><tbody><tr><td><code>is:offen</code></td><td>den Wochenrückblick</td></tr>
+<tr><td><code>is:bald</code></td><td>den Kalender für die nächsten Wochen – mit Countdown an jedem Tag („13. Nov Freitag · in 29 Tagen“: noch 29 Tage bis zum Urlaub)</td></tr>
+<tr><td><code>is:jahr #klettern</code></td><td>den Jahresrückblick zu einem Thema, von Januar an (auch <code>is:jahr is:erledigt #arbeit</code>)</td></tr>
+<tr><td><code>is:monat is:offen</code></td><td>den Monatsplan: was diesen Monat noch zu tun ist, auch mit Stichtag am Monatsende (<code>[] 31.10. Winterreifen</code>)</td></tr>
+<tr><td><code>#wartet</code></td><td>die „Wer schuldet mir was?“-Liste</td></tr>
+<tr><td><code>is:stern</code></td><td>den Merkzettel: was du wiederfinden willst</td></tr></tbody></table></div>
+<p>Dazu je nach Leben: <code>@anna is:offen</code> für Menschen, mit denen du viel zu klären hast, <code>is:erledigt #arbeit</code> für das Mitarbeitergespräch.</p>
+<p>Gemerkte Suchen gehören zum Gerät. Export und Import nehmen sie nicht mit.</p>
+<p><strong>Drei Rezepte mit Ansichten:</strong></p>
+<ul><li><strong>Fragen-Eingang:</strong> Was du klären willst, als <code>[] #frage Wie lange muss Silikon trocknen? #bad</code>. Die Ansicht <code>#frage is:offen</code> sammelt alles Offene. Antwort gefunden? Als Notiz mit <code>#bad</code> dazuschreiben, die Frage abhaken.</li>
+<li><strong>Entscheidung mit Rückschau:</strong> <code>#entscheidung Dusche statt Wanne #bad</code>, und gleich dazu <code>2.1. [] #entscheidung Dusche statt Wanne – bewährt? #bad</code>. In drei Monaten steht die Frage auf der Tagesseite.</li>
+<li><strong>Wochenbericht:</strong> <code>is:woche is:erledigt #arbeit</code> zeigt, was du diese Woche geschafft hast. Es zählt der Tag des Abhakens, auch wenn die Aufgabe schon Wochen alt ist. Das <strong>Teilen-Symbol</strong> neben dem Lesezeichen schickt den Bericht als Text in Mail oder Chat.</li></ul>
+<h3 id="listen-packliste-rezept-irgendwann">Listen: Packliste, Rezept, Irgendwann</h3>
+<p>Eine echte Liste (oben <strong>Listen</strong>) nur für das, was eine <strong>eigene Ordnung</strong> hat und an keinen Tag gehört. <strong>Faustregel:</strong> verstreut über die Zeit → Thema (<code>#klettern</code>-Sessions); eigene Reihenfolge, abhaken, wiederverwenden → Liste (die Packliste fürs Klettern). In einer Liste gibt es keine Zeit: nichts altert, nichts wandert auf Heute, nichts wiederholt sich.</p>
+<div class="table"><table><thead><tr><th>Liste</th><th>So sieht sie aus</th><th>Der Kniff</th></tr></thead><tbody><tr><td><strong>Packliste Urlaub</strong></td><td><code>[] Reisepass</code>, <code>[] Ladekabel und Powerbank</code>, <code>[] Sonnencreme</code> … dazu <code>Unterlagen:</code> mit <code>&gt; [] Fährticket</code></td><td>Vor der nächsten Reise am Ende <strong>„Alle wieder öffnen“</strong> – dieselbe Liste trägt jede Reise</td></tr>
+<tr><td><strong>Carbonara 🍝 #rezept</strong></td><td><code>Zutaten:</code> mit eingerückten Mengen, <code>Zubereitung:</code> mit eingerückten Schritten, zuletzt <code>Quelle: …</code></td><td>Abschnitte und Einrücken wie am Tag; die Reihenfolge bleibt, wie du sie mit ↑/↓ legst</td></tr>
+<tr><td><strong>Irgendwann</strong></td><td><code>[] Fotobuch Toskana gestalten</code>, <code>[] Keller entrümpeln</code></td><td>Was im Übertragen-Block nur noch orange mahnt, aber kein Datum hat: ⋮ → <strong>Liste</strong> → „Irgendwann“ – es parkt dort ohne Alter, bis du es an einem Tag wieder anpackst: dann ⋮ → <strong>Tag …</strong> → der Tag, und es wandert aus der Liste dorthin</td></tr>
+<tr><td><strong>Dieses Jahr</strong></td><td><code>[] Patientenverfügung ausfüllen</code>, <code>[] Passwörter aufräumen</code></td><td>Was bis Jahresende erledigt sein soll, egal wann: ⋮ → <strong>Liste</strong> → „Dieses Jahr“, statt es monatelang zu übertragen. Der Ablauf steht unten</td></tr></tbody></table></div>
+<ul><li><strong>Anlegen:</strong> Name ins Feld „Neue Liste …“, Enter – die Liste ist offen, tippe gleich los. Einmal <code>[] </code> für den ersten Eintrag, die nächsten werden von selbst To-dos.</li>
+<li><strong>Einkauf ist auch eine Liste:</strong> aufschreiben, im Laden abhaken, danach <strong>„Erledigte entfernen“</strong> (<a href="#einkaufen">Einkaufen</a>). So bleibt Heute frei.</li>
+<li><strong>Weitergeben:</strong> Das Symbol oben auf einer Liste teilt sie als Text – die Packliste an die Mitreisende, das Rezept an die Freundin, <code>☐</code> für Offenes. Genauso aus der Suche: <code>#bad</code> für den Handwerker, <code>@anna is:offen</code> vor dem Telefonat an dich selbst.</li>
+<li><strong>Rezeptbuch per Etikett:</strong> <code>#rezept</code> in den Namen der Rezept-Listen – der Chip <code>#rezept</code> zeigt sie oben unter „Listen“, darunter, wann du was gekocht hast (<code>Carbonara gekocht, zu salzig #rezept</code>). Die Suche findet auch jede Zutat: <code>guanciale</code>.</li>
+<li><strong>Fokus-Liste (Top 3):</strong> eine Liste „Fokus“ mit deinen drei bis fünf großen Zielen, mit ↑/↓ nach Wichtigkeit geordnet. Die oberen drei zählen, der Rest wartet; ist eines gerade alles entscheidend, zählt nur Nummer 1. Ziele als <strong>Notizen</strong> – sie altern nicht und wandern nicht, die Schritte dazu kommen als <code>[]</code> an den Tag. Sonntags im Wochenrückblick einmal öffnen und neu ordnen.</li>
+<li><strong>Sonntags aufräumen:</strong> Im Wochenrückblick (<code>is:offen</code>) alles, was seit Wochen orange mahnt und kein Datum braucht, mit ⋮ → <strong>Liste</strong> ins „Irgendwann“ – Heute wird wieder ruhig, nichts geht verloren.</li>
+<li><strong>„Dieses Jahr“ – ohne Mitschleppen, ohne Vergessen:</strong> Eine Liste meldet sich nie von selbst. Leg darum am Tag dazu an: <code>1.2. [] Liste „Dieses Jahr“ durchsehen #monatlich</code>. Dann einmal im Monat öffnen und ein, zwei Aufgaben mit ⋮ → <strong>Tag …</strong> auf einen Tag holen. Auch was du sofort erledigst, erst auf heute holen und dort abhaken: <code>is:woche is:erledigt</code> und <code>is:jahr is:erledigt</code> zählen nur Tage, keine Listen. Das Alter läuft ab dem Aufschreiben weiter; bleibt Zurückgeholtes liegen, steht es am nächsten Tag gleich orange da.</li>
+<li><strong>Mit Frist, diese Woche oder diesen Monat → Datum statt Liste:</strong> <code>so. [] Bad streichen</code>, <code>31.1. [] Ablage</code>, und für eine Frist am Jahresende mit Vorlauf <code>1.12. [] Steuerunterlagen abgeben</code>. Bis dahin bleibt Heute ruhig, danach überträgt Carry es wie immer – eine Liste „Diese Woche“ wüsste nicht, dass die Woche um ist. Steht das To-do schon im Übertragen-Block: ⋮ → <strong>Morgen</strong> → <strong>Anderer Tag …</strong>.</li>
+<li><strong>Noch nicht:</strong> Ein Etikett am Listennamen gilt noch nicht für die Einträge darin.</li></ul>
+<hr>
+<h2 id="themen-starter-set-und-katalog">Themen: Starter-Set und Katalog</h2>
+<h3 id="starter-set-sechs-themen-genügen">Starter-Set: sechs Themen genügen</h3>
+<div class="table"><table><thead><tr><th>Thema</th><th>Wofür</th></tr></thead><tbody><tr><td><code>#arbeit</code></td><td>alles Berufliche</td></tr>
+<tr><td><code>#termin</code></td><td>Termine, mit Datum vorne</td></tr>
+<tr><td><code>#wartet</code></td><td>wo der Ball beim anderen liegt</td></tr>
+<tr><td><code>#idee</code></td><td>Einfälle</td></tr>
+<tr><td><code>#geschenk</code></td><td>Geschenkideen, mit <code>@person</code></td></tr>
+<tr><td><code>#sport</code> (oder dein Hobby)</td><td>was du gemacht hast</td></tr></tbody></table></div>
+<p>Dazu <code>@name</code> für die Menschen, mit denen du zu tun hast. Mehr nicht, bis du ein Thema wirklich vermisst.</p>
+<h3 id="vier-regeln-damit-es-trägt">Vier Regeln, damit es trägt</h3>
+<ol><li><strong>Wenige, breite Themen</strong> schlagen viele feine: lieber <code>#haus</code> als <code>#bad</code>, <code>#küche</code>, <code>#keller</code>.</li>
+<li><strong>Immer gleich schreiben:</strong> immer <code>#sport</code>, nicht abwechselnd <code>#training</code>. Groß und klein ist egal, ein anderes Wort nicht. Die Chips unter „Themen&quot; in der leeren Suche verraten Tippfehler (<code>#gärten 1</code> neben <code>#garten 23</code>). Beim Schreiben helfen die Vorschläge: Tipp im Eingabefeld <code>#ga</code>, und darüber steht <code>#garten</code> – die zuletzt benutzten zuerst; ein Tipp, und es heißt wie immer. Beim Nachtragen genauso auf der Schreibseite: ⋮ → <strong>Bearbeiten</strong>, <code>#</code> antippen.</li>
+<li><strong>Nichts vorab planen:</strong> Ein Thema erfinden, wenn du es brauchst. Was sich bewährt, bleibt. Der Rest gerät einfach in Vergessenheit.</li>
+<li><strong>Wohin mit dem Etikett?</strong> Carry findet es überall – für die Lesbarkeit hilft eine Gewohnheit:<ul><li><strong>Thema oder Person</strong> (worum es geht): <strong>ans Ende</strong> – <code>Arzt 14:00 #gesundheit</code>, <code>Heizung entlüftet, Ventil 3 klemmt #haus</code>. Links bleibt der Inhalt, und vorne ist Platz für <code>[] </code> und das Datum: <code>[] fr. Reifen wechseln #auto</code>.</li>
+<li><strong>Art des Eintrags</strong> (Messwert, Idee, Entscheidung …): <strong>vorne wie eine Überschrift</strong> – <code>#gewicht 78,4</code>, <code>#idee App für Werkzeugverleih</code>. Test: Kann man einen Doppelpunkt dahinter denken („Gewicht: 78,4&quot;)? Untereinander in der Chronik ergibt das eine saubere Reihe.</li>
+<li><strong>Steht das Wort genau so im Satz:</strong> einfach <code>#</code> davor – <code>heute beim #klettern</code>. Nur wenn es exakt passt: „im #Yogakurs&quot; oder „#Gärten&quot; wären andere Etiketten (Regel 2).</li></ul></li></ol>
+<h3 id="katalog-ideen-zum-ausprobieren">Katalog: Ideen zum Ausprobieren</h3>
+<p>Ein Wort mit <code>#</code> davor, und schon ist es ein Werkzeug. Die Suche nach dem Thema liefert die Chronik dazu, mit Datum, neueste zuerst.</p>
+<div class="table"><table><thead><tr><th>Thema</th><th>Beispiel</th><th>Die Suche nach dem Thema zeigt …</th></tr></thead><tbody><tr><td><code>#urlaub</code></td><td>mit Zeitraum vorne: <code>13.-18.10. Urlaub Gardasee #urlaub</code> – an jedem Urlaubstag</td><td>alle Urlaube, Tag für Tag; mit <code>@anna</code> auch den Urlaub anderer</td></tr>
+<tr><td><code>#feiertag</code></td><td>aus der <a href="#vorlagen-feiertage-brückentage-challenge">Vorlage</a> oder mit Datum vorne: <code>1.11. #feiertag Allerheiligen</code></td><td>die Feiertage auf einen Blick, auch die beweglichen</td></tr>
+<tr><td><code>#sport</code></td><td><code>#sport 5 km gelaufen</code></td><td>wann du was gemacht hast, Tag für Tag</td></tr>
+<tr><td><code>#tanken</code></td><td><code>#tanken 52 l, 89 €, 85.420 km</code></td><td>Verbrauch und Kosten im Verlauf</td></tr>
+<tr><td><code>#gewicht</code>, <code>#blutdruck</code></td><td><code>#gewicht 78,4</code></td><td>eine einfache Messreihe</td></tr>
+<tr><td><code>#nervt</code></td><td><code>Ladekabel am Schreibtisch zu kurz #nervt</code></td><td>eine Liste kleiner Projekte fürs Wochenende</td></tr>
+<tr><td><code>#entscheidung</code></td><td><code>#entscheidung Fahrrad statt Zweitwagen, reicht für die Wege</code></td><td>warum du es damals so gemacht hast</td></tr></tbody></table></div>
+<hr>
+<h2 id="was-du-besser-lässt">Was du besser lässt</h2>
+<div class="table"><table><thead><tr><th>Lieber nicht</th><th>Warum</th><th>Stattdessen</th></tr></thead><tbody><tr><td><strong>Den Stern als „wichtig“</strong></td><td>Bald ist alles wichtig, und der Stern verliert seinen Sinn.</td><td>Wichtiges ist ein offenes To-do. Es wandert ehrlich mit. Der Stern heißt nur „will ich wiederfinden“.</td></tr>
+<tr><td><strong>Viele feine Themen</strong></td><td>Du weißt beim Suchen nicht mehr, welchen du genommen hast.</td><td>Starter-Set, breite Themen, Wörter im Text. Die Suche findet auch Wortteile.</td></tr>
+<tr><td><strong>To-dos endlos auf „Morgen“ schieben</strong></td><td>Das Alter läuft weiter, und der Block wird zur Schuldenliste.</td><td>Nach dem dritten Mal entscheiden: heute erledigen, bewusst auf einen Tag legen („Morgen&quot; → „Anderer Tag …&quot;) oder löschen.</td></tr>
+<tr><td><strong>Passwörter, PINs, TANs</strong></td><td>Carry verschlüsselt nicht, die Suche findet alles, und Export-Dateien sind Klartext.</td><td>Passwort-Manager; in Carry höchstens ein Hinweis, wo es liegt.</td></tr>
+<tr><td><strong>Carry als Tagebuch</strong></td><td>Erlebtes geht zwischen Aufgaben und Terminen unter, und Heute wird voll.</td><td>Ein eigenes Tagebuch. In Carry steht, was zu tun ist und wann.</td></tr>
+<tr><td><strong>Carry als Wissensdatenbank</strong></td><td>Anleitungen und Sammlungen wollen gepflegt werden, und Gesammeltes wird selten wieder gelesen.</td><td>Eine Notiz-App. In Carry nur, was du wirklich benutzt: die Packliste, das Rezept, das du kochst.</td></tr>
+<tr><td><strong>Zwei Geräte gleichwertig nutzen</strong></td><td>Es gibt keinen Sync: Beim <strong>Ergänzen</strong> kommt Neues vom anderen Gerät dazu, aber Änderungen an vorhandenen Einträgen und Löschungen nicht.</td><td>Ein Hauptgerät (meist das Handy). Am Desktop nur kurz arbeiten: vorher Import vom Handy, danach Export zurück aufs Handy.</td></tr>
+<tr><td><strong>Backups aufschieben</strong></td><td>Die Daten liegen nur in diesem Browser. Weg ist weg.</td><td>Sonntags Export, die Datei raus vom Handy (Cloud, Mail).</td></tr>
+<tr><td><strong>Irgendwann-Wünsche als To-do am Tag</strong></td><td><code>[] Polarlichter sehen</code> wandert jeden Tag mit, altert und wird orange – obwohl es gar nicht fällig ist.</td><td>In die Liste „Irgendwann“. Wird es konkret: ⋮ → <strong>Tag …</strong>.</td></tr>
+<tr><td><strong>Zu viel <code>#täglich</code></strong></td><td>Jede tägliche Notiz steht jeden Tag auf der Seite, jedes verpasste tägliche To-do im Übertragen-Block.</td><td><code>#täglich</code> nur für das, was du wirklich jeden Tag sehen oder tun willst – zwei, drei Einträge.</td></tr></tbody></table></div>
+<hr>
+<h2 id="umsteigen-in-zwei-wochen">Umsteigen in zwei Wochen</h2>
+<p>Von Twos, Papier oder einer anderen App:</p>
+<ol><li><strong>Tag 1:</strong> Carry auf dem Handy installieren (Android: Chrome → Menü → App installieren; iPhone: Safari → Teilen → Zum Home-Bildschirm) und auf den Startbildschirm legen, wo bisher die alte App lag. Nur die <strong>offenen</strong> Aufgaben übernehmen, nicht das Archiv.</li>
+<li><strong>Woche 1:</strong> Nur die drei Gewohnheiten (morgens, abends, sonntags). Keine Themen außer dem Starter-Set. Die alte App nur noch zum Nachschlagen öffnen.</li>
+<li><strong>Woche 2:</strong> Ansichten anlegen, die du wirklich vermisst hast, und <a href="#listen-packliste-rezept-irgendwann">Listen</a> nur für das, was eine eigene Ordnung hat (Packliste, Rezepte, „Irgendwann“) – alte Listen mit Wissen und Gesammeltem bleiben draußen. Termine mit Datum vorne statt im Kalender, soweit kein Wecker nötig ist.</li>
+<li><strong>Was fehlt, notieren:</strong> <code>#fehlt Zeile ziehen</code>. Nach zwei Wochen zeigt die Suche <code>#fehlt</code>, was dich wirklich gestört hat und was nur Gewohnheit war.</li></ol>
+<h3 id="carry-für-jemand-anderen-einrichten">Carry für jemand anderen einrichten</h3>
+<p>Für die Eltern, den Partner oder müde Augen am Abend: Carry auf deren Handy installieren (wie oben), dann <strong>Hilfe → Darstellung → Große Schrift</strong> – alles Lesbare wird größer, das Datum bleibt. Dazu höchstens drei Dinge zeigen: unten tippen, links abhaken, oben die Lupe. Alles andere findet sich, wenn es gebraucht wird.</p>
+<hr>
+<h2 id="ein-tag-mit-carry">Ein Tag mit Carry</h2>
+<p><strong>7:30 – Kaffee, Kopf leeren.</strong> Der Block „Übertragen“ zeigt, was liegen geblieben ist. Unten schnell tippen:</p>
+<pre>[] Paket bei der Post abholen
+[] @anna wegen Samstag zurückrufen
+fr. 10 Uhr Review Release #termin</pre>
+<p><strong>9:15 – Im Meeting.</strong> Eine Überschrift mit Doppelpunkt, darunter mit <code>&gt; </code> die Stichpunkte und Aufgaben, der Folgetermin gleich auf seinen Tag:</p>
+<pre>Team-Meeting:
+&gt; Release verschiebt sich auf KW 43 #arbeit
+&gt; [] Testplan an @chef schicken #arbeit
+fr. 10 Uhr Review Release #arbeit #termin</pre>
+<p><strong>12:40 – Video entdeckt.</strong> In YouTube auf Teilen → Carry tippen, <code>[] </code> davor, <code> #klettern</code> dahinter, Enter.</p>
+<p><strong>15:00 – Telefonat mit Anna.</strong> Vorher kurz <code>@anna is:offen</code>: zwei Dinge, die du ihr noch sagen wolltest. Nach dem Gespräch beide direkt in der Suche abhaken.</p>
+<p><strong>18:30 – Einkaufen.</strong> Im Laden <strong>Listen</strong> → <strong>Einkauf</strong> öffnen, abhaken im Gehen. An der Kasse „Erledigte entfernen“.</p>
+<p><strong>21:00 – Feierabend.</strong> Den Übertragen-Block aufräumen: erledigt, Morgen, später mit Datum vorne oder weg. Was offen ist, steht morgen früh oben.</p>
+<p><strong>Sonntag, 5 Minuten:</strong> <code>is:offen</code> aufräumen, <code>is:bald</code> anschauen, Export.</p>
+<p class="back"><a href="./">‹ Zurück zu Carry</a></p>
+</body>
+</html>
